@@ -155,6 +155,14 @@ python scripts/report_evidence.py
 This regenerates derived evidence files; it does not rerun the solvers or
 compile the report PDF.
 
+## Team contributions
+
+| Member | Contribution | Responsibilities |
+|---|---:|---|
+| Nguyen Minh Hung | 34% | Led the project; developed the pairwise SAT encoding and shared SAT search procedure; contributed to the OR-Tools CP-SAT baseline; compared encoding size and construction time; wrote the discussion and integrated the report. |
+| Nguyen Minh Duc | 33% | Developed the order SAT encoding and decoder; wrote its correctness proof; implemented the IBM CP Optimizer baseline; analyzed SAT/UNSAT outcomes across thresholds and compared rebuilt with incremental SAT solving. |
+| Ninh Ngoc Hung | 33% | Developed the shared MIP model and IBM CPLEX MIP/Gurobi implementations; prepared Harwell–Boeing graphs; developed the independent validator and small-graph exhaustive checks; built the benchmark runner; integrated CP-SAT into the runner; produced tables and plots; analyzed model size and scalability. |
+
 ## Repository layout
 
 - `src/cbmp/encodings/` — SAT encodings.
