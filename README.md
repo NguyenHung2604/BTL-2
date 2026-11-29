@@ -1,126 +1,167 @@
 # Cyclic Bandwidth Minimization Problem
 
-Tìm cách xếp các đỉnh của đồ thị lên một vòng sao cho khoảng cách vòng lớn nhất trên các cạnh là nhỏ nhất. Quy ước `labels[v]` là vị trí của đỉnh `v`.
+This repository implements and compares exact methods for the **Cyclic
+Bandwidth Minimization Problem (CBMP)**.
 
-| Thành viên | Phụ trách |
-|---|---|
-| Nguyễn Minh Hùng | SAT pairwise, bộ giải SAT chung, CP-SAT |
-| Nguyễn Minh Đức | SAT order, CPLEX CP |
-| Ninh Ngọc Hưng | Mô hình MIP, CPLEX MIP, Gurobi MIP, chuẩn hóa Harwell–Boeing, benchmark và biểu đồ |
+Given a simple undirected graph $G=(V,E)$, assign each vertex a distinct
+position $p(v)\in\{0,\ldots,n-1\}$ on a circle. The cyclic distance between
+positions is
 
-## Cài đặt và kiểm thử
+$$
+d_n(i,j)=\min(|i-j|,\;n-|i-j|).
+$$
 
-Chạy từ gốc repo với Python 3.10 trở lên. Ví dụ trên PowerShell:
+The objective is to minimize the largest cyclic distance over all edges:
+
+$$
+\min_p\ \max_{\{u,v\}\in E} d_n(p(u),p(v)).
+$$
+
+For an edgeless graph, the objective is 0. Positions 0 and $n-1$ are
+adjacent.
+
+## Methods
+
+The solver supports six methods:
+
+- Pairwise SAT and order SAT encodings, solved with Glucose3.
+- OR-Tools CP-SAT and IBM CP Optimizer.
+- CPLEX MIP and Gurobi MIP, using the same assignment-based formulation.
+
+Every reported labeling is checked by the independent validator. A feasible
+labeling is not an optimality proof: `OPTIMAL` is reported only when the solver
+proves the result or the incumbent meets a valid lower bound. Timeout,
+unknown, size-guard, and license errors are kept distinct from infeasibility.
+The wall-time budget covers model construction and the complete optimization
+search, including all SAT thresholds.
+
+## Requirements and installation
+
+Python 3.10 or later is required. From the repository root:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -e ".[dev]"
-.\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
 ```
 
-## Chạy phần ngày 1–3
-
-Hai encoding dùng Glucose3. Tham số `--k` kiểm tra có hoán vị đạt bandwidth ≤ K hay không. Với `cycle6`, cả hai encoding cho SAT ở K=1 và UNSAT ở K=0. Khi bỏ `--k`, bộ giải tìm bandwidth tối ưu dưới ngân sách chung.
+Run the test suite with:
 
 ```powershell
-.\.venv\Scripts\python scripts/solve.py data/toy/cycle6.json --method sat_pairwise --k 1 --time-limit-seconds 10
-.\.venv\Scripts\python scripts/solve.py data/toy/cycle6.json --method sat_order --k 0 --time-limit-seconds 10
-.\.venv\Scripts\python scripts/prepare_harwell_boeing.py data/benchmarks/harwell_boeing/raw/bcsstk01.mtx.gz data/benchmarks/harwell_boeing/graphs/bcsstk01.json
+python -m pytest -q
 ```
 
-Pairwise dùng biến gán đỉnh–vị trí, mỗi hàng đúng một và mỗi cột tối đa một. Order dùng chuỗi biến ngưỡng đơn điệu cho từng đỉnh. Điểm chuyển từ sai sang đúng xác định vị trí, với quy ước ngưỡng cuối luôn đúng. Mỗi cặp đỉnh phải khác vị trí. Cả hai encoding cấm mọi cặp vị trí của hai đầu cạnh có khoảng cách vòng vượt K. Bộ test so từng K với vét cạn trên đồ thị tối đa 8 đỉnh và kiểm tra các nhãn trả về bằng validator.
-
-## Kiểm tra các engine
-
-Nhóm phụ thuộc `engines` cài các Python API. CPLEX CP cần thêm chương trình `cpoptimizer` trên PATH. Cấu hình Gurobi 13.x khớp với cài đặt đã chạy thử trên máy nhóm.
+The `dev` extra includes the SAT and data dependencies. To install the optional
+solver APIs as well:
 
 ```powershell
-.\.venv\Scripts\python -m pip install -e ".[dev,engines]"
-foreach ($engine in 'cp_sat','cplex_cp','cplex_mip','gurobi_mip') {
-    .\.venv\Scripts\python scripts/check_engines.py $engine
-}
-.\.venv\Scripts\python scripts/solve.py data/toy/cycle6.json --method gurobi_mip --time-limit-seconds 10
+python -m pip install -e ".[dev,engines]"
 ```
 
-Batch tại commit 9df7be6 có 18 lượt trong `results/raw/six_method_benchmark.jsonl`. Smoke ban đầu có 12 lượt trong `results/raw/six_method_smoke.jsonl`; smoke mới trên máy Windows được lưu riêng ở `results/raw/six_method_smoke_fresh.jsonl` (10 `OPTIMAL`, 2 CPLEX CP lỗi do không tìm thấy `cpoptimizer` trên PATH). Lỗi thiếu executable không có nghĩa graph vô nghiệm. Runner ghi JSONL và tiếp tục các lượt còn thiếu khi chạy lại cùng cấu hình.
-
-~~~powershell
-.\.venv\Scripts\python scripts/benchmark.py --config configs/smoke.json
-.\.venv\Scripts\python scripts/benchmark.py --config configs/mip_smoke.json --no-resume
-.\.venv\Scripts\python scripts/benchmark.py --config configs/benchmark.json --dry-run
-.\.venv\Scripts\python scripts/benchmark.py --config configs/mip_pilot.json --dry-run
-~~~
-
-Để tái hiện pilot sáu phương pháp có giới hạn 1 GiB trên Windows và thí nghiệm symmetry/incremental:
-
-~~~powershell
-.\.venv\Scripts\python -m pip install -e ".[windows-memory]"
-.\.venv\Scripts\python scripts/benchmark.py --config configs/benchmark_day8_pilot.json --windows-job-memory-mib 1024
-.\.venv\Scripts\python scripts/sat_ablation.py --output results/raw/week8_ablation.jsonl
-~~~
-
-Giới hạn Windows áp cho tổng bộ nhớ cam kết của runner và các tiến trình con. Cấu hình chính dùng 300 giây cho mỗi phương pháp trên mỗi đồ thị. Các batch mới ghi vào `results/raw/`.
-
-`mip_smoke.json` kiểm tra riêng hai adapter MIP trên hai đồ thị toy; `mip_pilot.json` kiểm tra edition/license trên các ma trận Harwell–Boeing.
-
-## Sinh bảng và hình
-
-Cài thêm dependency hình bằng:
-
-~~~powershell
-.\.venv\Scripts\python -m pip install -e ".[plots]"
-.\.venv\Scripts\python scripts/plot_results.py --input results/mip_pilot.jsonl --manifest data/manifest.csv --output-dir results/mip_pilot_summary
-~~~
-
-Để xuất bảng sáu phương pháp trực tiếp vào báo cáo sau một batch:
-
-~~~powershell
-.\.venv\Scripts\python scripts/plot_results.py --input results/summary/report_audit/main_latest.jsonl --output-dir results/summary/week8_main --verify-runs --tex-outcomes report/sections/six_method_table.tex
-~~~
-
-Script giữ nguyên các trạng thái lỗi/timeout và chỉ vẽ so sánh khi log có đủ dữ liệu; `--check-only` chỉ sinh bảng CSV, không cần `cnsplots`.
-## Kết quả và khả năng tái lập
-
-Snapshot hiện có 3 đồ thị đã xác minh trong `data/manifest.csv` (JGL009, BCSSTK01, BP 400), không phải toàn bộ 28 ứng viên trong candidate list. Batch sáu phương pháp gồm 18 lượt nằm tại `results/raw/six_method_benchmark.jsonl`; smoke ban đầu gồm 12 lượt tại `results/raw/six_method_smoke.jsonl`, smoke mới gồm 12 lượt tại `results/raw/six_method_smoke_fresh.jsonl`. Mỗi lượt benchmark chính có ngân sách 300 giây, một luồng. Log giữ riêng `status` và `termination_reason`: timeout, license error và preflight size guard không được xem là cùng một loại kết quả.
-
-Để kiểm tra witness, cập nhật lower bound độc lập, CSV và bảng LaTeX từ log:
+CPLEX and Gurobi also require their native solver installations and valid
+licenses. IBM CP Optimizer must be available as `cpoptimizer` on `PATH`.
+Install the plotting dependencies only when regenerating report figures:
 
 ```powershell
-.\.venv\Scripts\python scripts/plot_results.py --input results/summary/report_audit/main_latest.jsonl --manifest data/manifest.csv --output-dir results/summary/week8_main --verify-runs --tex-outcomes report/sections/six_method_table.tex --check-only
+python -m pip install -e ".[plots]"
 ```
 
-`--check-only` không cần `cnsplots`; để tái sinh hình, cài `.[plots]` và bỏ `--check-only`. Xem `HANDOFF_NINH_HUNG.md` để biết kết quả kiểm chứng, giới hạn license/môi trường, và cách diễn giải các batch.
+## Run a solver
 
-Lưu ý: không tự động thay `report/main.pdf` trong quá trình kiểm tra dữ liệu/checksum. Dùng bản PDF đã được nhóm chốt sau khi trưởng nhóm xác nhận nội dung báo cáo.
-
-Các file quan trọng (manifest, graph JSON, raw benchmark/smoke logs, summary CSV, bảng LaTeX và PDF/hình báo cáo) có SHA-256 trong `CHECKSUMS.sha256`. Kiểm tra sau khi giải nén bằng:
+The command prints one JSON result. For example, solve `cycle6` with pairwise
+SAT:
 
 ```powershell
-Get-Content CHECKSUMS.sha256 | ForEach-Object { $p = ($_ -split '  ', 2); $actual = (Get-FileHash -Algorithm SHA256 $p[1]).Hash.ToLower(); if ($actual -ne $p[0]) { Write-Error "Checksum mismatch: $($p[1])" } }
+python scripts/solve.py data/toy/cycle6.json --method sat_pairwise --time-limit-seconds 10
 ```
 
-## Reproduce the audited report
+Supported `--method` values are `sat_pairwise`, `sat_order`, `cp_sat`,
+`cplex_cp`, `cplex_mip`, and `gurobi_mip`. Use `--k K` with either SAT method
+to solve the decision problem “is there a labeling with bandwidth at most
+K?”. For `cycle6`, $K=1$ is satisfiable and $K=0$ is unsatisfiable.
 
-Run from the repository root with the project dependencies and the plots extra.
-The historical main JSONL contains two 18-row batches. The report script
-selects the complete batch at 9df7be6 and keeps all original records intact.
-Blank native status/bound fields in the BCSSTK01 ledger mean unrecorded.
-Stored adapter bounds and independently validated objectives have separate columns.
+Run the small six-method smoke configuration, writing to a new log so the
+archived results remain untouched:
 
-~~~powershell
+```powershell
+python scripts/benchmark.py --config configs/smoke.json --output results/raw/local_smoke.jsonl
+```
+
+To inspect planned model sizes without starting the solvers:
+
+```powershell
+python scripts/benchmark.py --config configs/benchmark.json --dry-run
+```
+
+The full six-method configuration uses a 300-second target per
+instance-method run, one thread, and a preflight model-size guard. To execute
+it, install the optional solver APIs, ensure native solvers and licenses are
+available, and choose a new output file:
+
+```powershell
+python scripts/benchmark.py --config configs/benchmark.json --output results/raw/local_benchmark.jsonl
+```
+
+The runner writes JSONL, validates incumbents, and resumes completed runs in
+the selected output file. Use a new `--output` path to keep archived results
+unchanged.
+
+## Data and results
+
+The normalized graph files and dataset metadata are listed in
+[`data/manifest.csv`](data/manifest.csv). The main benchmark contains three
+verified Harwell–Boeing graphs: JGL009 ($n=9,m=32$), BCSSTK01
+($n=48,m=176$), and BP 400 ($n=822,m=4015$). Additional experiments cover
+IBM32, BCSPWR01, and a separate BCSPWR02 comparison. Matrix entries are
+normalized to simple undirected edges; the reported edge count is not the raw
+matrix nonzero count.
+
+### Main six-method benchmark
+
+The table summarizes the 300-second, one-thread results in the final report.
+Intervals show `[lower bound, validated incumbent]`; they do not imply that
+the optimum is known.
+
+| Instance | Result |
+|---|---|
+| JGL009 | All six methods proved the optimum 4. |
+| BCSSTK01 | Pairwise SAT `[6,12]`; order SAT `[6,13]`; CP-SAT `[6,12]`; CPLEX MIP `[6,18]`; Gurobi MIP `[6,15]`; CP Optimizer `[6,12]`. None of these six runs proved optimality within this benchmark. |
+| BP 400 | CP-SAT returned `[147,399]` and CP Optimizer `[147,263]`, without proving optimality. The other four methods were stopped by the preflight size guard before solving. |
+
+In the separate 10-second supplement, both SAT encodings proved bandwidth 4
+on BCSPWR01 and returned `[6,9]` on IBM32. On the separate 300-second
+BCSPWR02 run, pairwise SAT, order SAT, and Gurobi MIP all returned `[3,7]`
+without proving optimality.
+
+These are results from a small set of selected instances, not evidence for a
+general runtime ranking. A size-guard result is not a timeout or an
+infeasibility result.
+
+The final report is [`report/Report_BTL-final-end.pdf`](report/Report_BTL-final-end.pdf).
+The main and supplemental manifests are `data/manifest.csv` and
+`data/manifest_supplement.csv`. Raw benchmark records are stored in
+`results/` and `results/raw/`; the report identifies the exact runs used for
+each table.
+
+## Reproduce report evidence
+
+With the `plots` extra installed, rebuild the audited ledger, matched-threshold
+table, and figure from the archived JSONL records:
+
+```powershell
 python scripts/report_evidence.py
-python scripts/plot_results.py --input results/summary/report_audit/main_latest.jsonl --output-dir results/summary/report_audit/main --verify-runs --tex-outcomes report/sections/six_method_table.tex --check-only
-~~~
+```
 
-The additional normalized matrices are indexed by data/manifest_supplement.csv.
-Use configs/supplement.json for the 18 sequential runs and
-configs/supplement_cp_retry.json for the three IBM CP Optimizer retries.
-For a new run, pass --output with a new JSONL path. The historical CP errors
-and the three successful retries are kept separately.
+This regenerates derived evidence files; it does not rerun the solvers or
+compile the report PDF.
 
-The separate 300-second SAT comparison on BCSPWR02 uses
-`configs/bcspwr02_final.json` and `results/raw/bcspwr02_final.jsonl`.
-From the repo root, use the benchmark runner with an unused output path
-to repeat the measurement. The report script reads the archived log.
+## Repository layout
 
-The original 18 main records remain in main_18.jsonl. The latest report view, main_latest.jsonl, uses the two matching 300-second CPLEX Studio runs and the three Gurobi rerun records. The supplement uses CPLEX Studio reruns on IBM32 and BCSPWR01 and Gurobi reruns on all three graphs at 10 seconds each.
+- `src/cbmp/encodings/` — SAT encodings.
+- `src/cbmp/solvers/` and `src/core/` — solver adapters and shared search.
+- `src/cbmp/validator.py` — independent labeling validator.
+- `tests/` — correctness and regression tests.
+- `data/` and `configs/` — normalized graphs, manifests, and run settings.
+- `scripts/` — solving, benchmarking, validation, and report utilities.
+- `results/` — archived JSONL runs and generated summaries.
+- `report/` — LaTeX source, figures, and the final PDF.
