@@ -17,10 +17,16 @@ from cbmp.manifest import load_manifest  # noqa: E402
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=REPO_ROOT / "data" / "manifest.csv")
+    parser.add_argument("--excluded-manifest", type=Path, default=None,
+                        help="Optional second manifest for documented exclusions")
     args = parser.parse_args()
     manifest_path = args.manifest if args.manifest.is_absolute() else REPO_ROOT / args.manifest
     rows = load_manifest(manifest_path, repo_root=REPO_ROOT)
-    excluded_path = REPO_ROOT / "data" / "excluded.csv"
+    excluded_path = args.excluded_manifest
+    if excluded_path is None:
+        excluded_path = REPO_ROOT / "data" / "excluded.csv"
+    elif not excluded_path.is_absolute():
+        excluded_path = REPO_ROOT / excluded_path
     excluded_rows = load_manifest(excluded_path, repo_root=REPO_ROOT) if excluded_path.is_file() else []
     print(f"Validated {len(rows)} benchmark instance(s):")
     for row in rows:

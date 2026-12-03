@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from cbmp.harwell_boeing import read_harwell_boeing
+from cbmp.harwell_boeing import read_harwell_boeing, read_harwell_boeing_many
 
 
 def make_hb_sample() -> str:
@@ -115,3 +115,40 @@ def test_reads_gzipped_harwell_boeing(tmp_path):
         stream.write(plain.read_text(encoding="ascii"))
 
     assert read_harwell_boeing(compressed) == read_harwell_boeing(plain)
+
+
+def make_hb_pattern_sample(title: str = "Pattern sample") -> str:
+    """Create a 3x3 assembled pattern matrix (no numerical value cards)."""
+    counts = f"{2:14d}{1:14d}{1:14d}{0:14d}{0:14d}"
+    pointers = [1, 2, 3, 3]
+    row_indices = [2, 3]
+    pointer_line = "".join(f"{value:3d}" for value in pointers)
+    index_line = "".join(f"{value:3d}" for value in row_indices)
+    return "\n".join([
+        title.ljust(72), counts, "PSA 3 3 2 0",
+        "(4I3) (2I3) 000000000000", pointer_line, index_line,
+    ]) + "\n"
+
+
+def test_reads_concatenated_pattern_matrices(tmp_path):
+    path = tmp_path / "set.data"
+    path.write_text(
+        make_hb_pattern_sample("DWT 3") + make_hb_pattern_sample("DWT 3 second"),
+        encoding="ascii",
+    )
+    matrices = read_harwell_boeing_many(path)
+    assert len(matrices) == 2
+    assert matrices[0].matrix_type == "PSA"
+    assert matrices[0].edges == ((0, 1), (1, 2))
+    assert matrices[1].n == 3
+
+
+def test_dwt_set_contains_all_30_records():
+    root = Path(__file__).resolve().parents[1]
+    path = root / "data" / "raw" / "dwt.data.gz"
+    if not path.is_file():
+        return
+    matrices = read_harwell_boeing_many(path)
+    assert len(matrices) == 30
+    assert matrices[0].n == 59
+    assert matrices[-1].n == 2680

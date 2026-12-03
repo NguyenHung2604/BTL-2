@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .graph import load_graph
+from .harwell_boeing import read_harwell_boeing_many
 
 REQUIRED_COLUMNS = {
     "instance",
@@ -77,6 +78,7 @@ def load_manifest(
 
     seen: set[str] = set()
     validated: list[dict[str, Any]] = []
+    hb_cache: dict[Path, tuple[Any, ...]] = {}
     for line_number, row in enumerate(rows, start=2):
         instance = row["instance"].strip()
         if not instance or instance in seen:
@@ -102,6 +104,37 @@ def load_manifest(
         graph = load_graph(graph_path)
         actual = graph_statistics(graph.n, graph.edges)
         actual_normalized_hash = normalized_graph_sha256(graph.n, graph.edges)
+        # Expanded set manifests identify the exact concatenated HB record that
+        # produced each graph. Verify that source-to-graph link independently.
+        record_index_text = (row.get("raw_record_index") or "").strip()
+        if record_index_text:
+            try:
+                record_index = int(record_index_text)
+            except ValueError as exc:
+                raise ValueError(
+                    f"Manifest line {line_number}: invalid raw_record_index"
+                ) from exc
+            if record_index < 1:
+                raise ValueError(f"Manifest line {line_number}: raw_record_index must be >= 1")
+            if raw_path not in hb_cache:
+                hb_cache[raw_path] = read_harwell_boeing_many(raw_path)
+            matrices = hb_cache[raw_path]
+            if record_index > len(matrices):
+                raise ValueError(
+                    f"Manifest line {line_number}: raw_record_index {record_index} "
+                    f"exceeds {len(matrices)} matrices in {raw_path.name}"
+                )
+            source_matrix = matrices[record_index - 1]
+            source_hash = normalized_graph_sha256(source_matrix.n, source_matrix.edges)
+            if source_matrix.n != graph.n or source_hash != actual_normalized_hash:
+                raise ValueError(
+                    f"Manifest line {line_number}: graph {instance} does not match "
+                    f"Harwell-Boeing record {record_index} in {raw_path.name}"
+                )
+            if row.get("matrix_type", "").strip().upper() != source_matrix.matrix_type:
+                raise ValueError(
+                    f"Manifest line {line_number}: matrix_type does not match source record"
+                )
         if graph.name != instance:
             raise ValueError(f"Manifest line {line_number}: graph name {graph.name!r} != {instance!r}")
 

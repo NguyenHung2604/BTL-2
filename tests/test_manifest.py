@@ -56,3 +56,10 @@ def test_diagonal_only_matrix_is_documented_as_excluded():
     assert row["instance"] == "bcsstm01"
     assert (graph.n, len(graph.edges)) == (48, 0)
     assert row["exclusion_reason"] == "edgeless_after_diagonal_removal"
+
+
+def test_expanded_manifest_verifies_each_concatenated_hb_record():
+    rows = load_manifest(ROOT / "data" / "harwell_boeing_manifest.csv", repo_root=ROOT)
+    assert len(rows) == 55
+    assert {row["dataset"] for row in rows} == {"bcsstruc1", "dwt", "pores", "sherman"}
+    assert all(int(row["raw_record_index"]) >= 1 for row in rows)

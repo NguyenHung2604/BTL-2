@@ -69,3 +69,58 @@ python scripts/prepare_harwell_boeing.py `
 After changing a raw file or graph JSON, regenerate all manifest checksum and
 statistic fields deliberately; never hand-edit a checksum to silence a failed
 validation.
+
+
+## Multi-matrix NIST set files
+
+Some NIST Harwell--Boeing downloads contain multiple complete matrix records
+concatenated in one `.data` file. The reader in `src/cbmp/harwell_boeing.py`
+supports both one-record files and these multi-record set files, including
+pattern matrices (`P` matrix type), which have no numerical value cards.
+
+The four currently staged set files are `data/raw/bcsstruc1.data.gz`,
+`data/raw/dwt.data.gz`, `data/raw/pores.data.gz`, and
+`data/raw/sherman.data.gz`. Build their normalized graph instances with:
+
+```powershell
+py -3.14 scripts/build_harwell_boeing_dataset.py
+```
+
+The script writes one JSON graph per matrix under
+`data/benchmarks/harwell_boeing_sets/graphs/`, a runnable-instance manifest at
+`data/harwell_boeing_manifest.csv`, and a separate exclusion manifest at
+`data/harwell_boeing_excluded.csv`. It preserves all raw files unchanged.
+The current four set files contain 64 matrix records: 55 have at least one
+normalized edge and 9 are edgeless after diagonal removal. Edgeless records
+are retained as graph files and documented separately, not sent to the solver
+benchmark by default.
+
+Validate both manifests, including the exact source-record-to-graph mapping,
+with:
+
+```powershell
+py -3.14 scripts/validate_manifest.py `
+  --manifest data/harwell_boeing_manifest.csv `
+  --excluded-manifest data/harwell_boeing_excluded.csv
+```
+
+The six-method configuration for this expanded set is
+`configs/harwell_boeing_six_methods.json`. It is a configuration only; it does
+not launch solvers during data preparation. Run it only after checking solver
+availability and deciding the compute budget.
+
+Run the expanded six-method benchmark after checking that all six engines are
+available on the target machine:
+
+```powershell
+py -3.14 scripts/benchmark.py --config configs/harwell_boeing_six_methods.json
+py -3.14 scripts/plot_results.py `
+  --input results/raw/harwell_boeing_six_methods.jsonl `
+  --manifest data/harwell_boeing_manifest.csv `
+  --output-dir results/summary/harwell_boeing `
+  --verify-runs
+```
+
+The full configuration covers 55 instances × 6 methods with a 300-second
+per-run limit. This can take substantial time; the benchmark is intentionally
+not launched by the dataset preparation script.
