@@ -14,6 +14,33 @@ class _BuildDeadlineExceeded(Exception):
     """Internal signal used when the adapter's total wall-clock budget expires."""
 
 
+def check_gurobi_license() -> Dict[str, Any]:
+    """Inspect the active Gurobi environment and report version, LicenseID, and size limit."""
+    import gurobipy as gp
+
+    env = None
+    model = None
+    try:
+        env = gp.Env(empty=True)
+        env.setParam("OutputFlag", 0)
+        env.start()
+        model = gp.Model("CBMP_License_Check", env=env)
+        license_id = int(model.Params.LicenseID)
+        return {
+            "solver_version": ".".join(str(part) for part in gp.gurobi.version()),
+            "license_id": license_id,
+            "size_limited": license_id == 0,
+        }
+    finally:
+        if model is not None:
+            try:
+                model.dispose()
+            except Exception:
+                pass
+        if env is not None:
+            env.dispose()
+
+
 def _empty_result() -> Dict[str, Any]:
     return {
         "method": "gurobi_mip",
@@ -30,6 +57,8 @@ def _empty_result() -> Dict[str, Any]:
         "num_constraints": None,
         "solver_status": None,
         "solver_version": None,
+        "license_id": None,
+        "size_limited": None,
         "error_type": None,
         "error_message": None,
     }
@@ -93,6 +122,9 @@ def solve_gurobi(
         model = gp.Model("CBMP_Gurobi_MIP", env=env)
         model.Params.OutputFlag = int(output_flag)
         model.Params.Threads = threads
+        license_id = int(model.Params.LicenseID)
+        result["license_id"] = license_id
+        result["size_limited"] = license_id == 0
 
         # Binary assignment variables:
         # x[v, i] = 1 iff vertex v receives position i.
@@ -233,6 +265,13 @@ def solve_gurobi(
             result["termination_reason"] = "OOM"
         elif "license" in message or error_code in (10009, 10010):
             result["termination_reason"] = "license_error"
+            if (
+                "size-limited" in message
+                or error_code == 10010
+                or result["size_limited"] is True
+            ):
+                result["size_limited"] = True
+                result["error_message"] = f"restricted pip license in use: {exc}"
 
     finally:
         if build_start is not None and result["build_time"] == 0.0:

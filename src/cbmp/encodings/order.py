@@ -6,7 +6,6 @@ from time import perf_counter
 from typing import TypedDict
 
 from ..graph import Graph
-from ..objective import cyclic_distance
 
 
 class OrderMetadata(TypedDict):
@@ -32,13 +31,31 @@ def _build_diff_table(n: int) -> list[list[list[int]]]:
     return [[different_from(v, i, n) for i in range(n)] for v in range(n)]
 
 
-def _forbidden_pairs(n: int, k: int) -> list[tuple[int, int]]:
-    return [
-        (i, j)
-        for i in range(n)
-        for j in range(n)
-        if cyclic_distance(i, j, n) > k
-    ]
+def _append_directed_distance_clauses(
+    a: int,
+    b: int,
+    n: int,
+    k: int,
+    diff_a: list[list[int]],
+    append,
+) -> None:
+    """Forbid k + 1 <= p[b] - p[a] <= n - k - 1 using O(n) interval clauses."""
+    base_a = 1 + a * (n - 1)
+    base_b = 1 + b * (n - 1)
+    limit = n - k - 1
+    y_ak = base_a + k
+    for i in range(limit):
+        y_b_lo = base_b + i + k
+        if i <= k:
+            hi = i + n - k - 1
+            if hi < n - 1:
+                append(diff_a[i] + [y_b_lo, -(base_b + hi)])
+            else:
+                append(diff_a[i] + [y_b_lo])
+        else:
+            # For k + 1 <= i <= n - k - 2, p[a] in [k+1, i] and p[b] >= i+k+1
+            # always satisfy k + 1 <= p[b] - p[a] <= n - k - 2 < n - k.
+            append([y_ak, -(base_a + i), y_b_lo])
 
 
 def build(graph: Graph, k: int, *, deadline: float | None = None) -> tuple[list[list[int]], OrderMetadata]:
@@ -78,18 +95,14 @@ def build(graph: Graph, k: int, *, deadline: float | None = None) -> tuple[list[
 
     # Forbid edge endpoints placed at positions exceeding cyclic distance k.
     if k < n // 2 and graph.edges:
-        bad_pairs = _forbidden_pairs(n, k)
-        if bad_pairs:
-            edge_clauses: list[list[int]] = []
-            append_edge = edge_clauses.append
-            for idx, (u, v) in enumerate(graph.edges):
-                if deadline is not None and (idx & 63) == 0 and perf_counter() >= deadline:
-                    raise TimeoutError("CNF build deadline reached")
-                diff_u = diff_table[u]
-                diff_v = diff_table[v]
-                for i, j in bad_pairs:
-                    append_edge(diff_u[i] + diff_v[j])
-            clauses.extend(edge_clauses)
+        edge_clauses: list[list[int]] = []
+        append_edge = edge_clauses.append
+        for idx, (u, v) in enumerate(graph.edges):
+            if deadline is not None and (idx & 63) == 0 and perf_counter() >= deadline:
+                raise TimeoutError("CNF build deadline reached")
+            _append_directed_distance_clauses(u, v, n, k, diff_table[u], append_edge)
+            _append_directed_distance_clauses(v, u, n, k, diff_table[v], append_edge)
+        clauses.extend(edge_clauses)
 
     return clauses, metadata
 

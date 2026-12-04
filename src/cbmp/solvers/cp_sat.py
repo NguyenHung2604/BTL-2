@@ -60,6 +60,10 @@ def solve(graph: Graph, time_limit_seconds: float, *, seed=0, threads=1) -> Solv
         raise ValueError("A graph with edges must have at least one vertex")
 
     build_started = monotonic()
+    identity_labels = list(range(n))
+    identity_bw = bandwidth(graph, identity_labels)
+    degree_bound = (graph_statistics(n, graph.edges)["max_degree"] + 1) // 2
+
     model = cp_model.CpModel()
 
     positions = [
@@ -73,12 +77,16 @@ def solve(graph: Graph, time_limit_seconds: float, *, seed=0, threads=1) -> Solv
         absolute = model.new_int_var(0, n - 1, f"absolute_{edge_index}")
         model.add_abs_equality(absolute, positions[u] - positions[v])
 
-        cyclic = model.new_int_var(0, n // 2, f"cyclic_{edge_index}")
+        cyclic = model.new_int_var(0, identity_bw, f"cyclic_{edge_index}")
         model.add_min_equality(cyclic, [absolute, n - absolute])
         edge_distances.append(cyclic)
 
-    objective = model.new_int_var(0, n // 2, "bandwidth")
+    objective = model.new_int_var(degree_bound, identity_bw, "bandwidth")
     model.add_max_equality(objective, edge_distances)
+    if hasattr(model, "add_hint"):
+        for v in range(n):
+            model.add_hint(positions[v], v)
+        model.add_hint(objective, identity_bw)
     model.minimize(objective)
 
     build_time = monotonic() - build_started

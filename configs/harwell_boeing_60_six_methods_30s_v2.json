@@ -1,0 +1,24 @@
+{
+  "description": "Six CBMP methods on all 60 verified Harwell-Boeing graphs (58 distinct) under a uniform 30-second budget with trivial bound closure, hard timeout (+5s), CP-SAT identity bound/hint, and Gurobi academic license preflight.",
+  "manifest": "data/harwell_boeing_60_manifest.csv",
+  "methods": [
+    "sat_pairwise",
+    "sat_order",
+    "cp_sat",
+    "cplex_mip",
+    "gurobi_mip",
+    "cplex_cp"
+  ],
+  "planned_methods": [],
+  "time_limit_seconds": 30,
+  "hard_timeout_grace_seconds": 5.0,
+  "check_trivial_bound": true,
+  "threads": 1,
+  "seed": 0,
+  "max_constraints": 1000000,
+  "max_sat_variables": 1000000,
+  "max_sat_clauses": 1000000,
+  "output": "results/raw/harwell_boeing_60_six_methods_30s_v2.jsonl",
+  "resume": true,
+  "solver_output": false
+}

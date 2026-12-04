@@ -1,3 +1,5 @@
 data/benchmarks/harwell_boeing/graphs/*.json text eol=lf
+data/benchmarks/harwell_boeing_sets/graphs/*.json text eol=lf
 /data/benchmarks/harwell_boeing/raw/** -text
+/data/raw/** -text
 data/excluded/*.json text eol=lf

@@ -18,6 +18,7 @@ import json
 import math
 import subprocess
 import sys
+import tempfile
 from time import monotonic
 from pathlib import Path
 from typing import Any, Callable
@@ -32,9 +33,10 @@ from cbmp.graph import Graph, load_graph
 from cbmp.manifest import graph_statistics, load_manifest, normalized_graph_sha256
 from cbmp.harwell_boeing import read_harwell_boeing, read_matrix  # noqa: E402
 from cbmp.models.mip import MIPFormulation  # noqa: E402
+from cbmp.objective import bandwidth  # noqa: E402
 from cbmp.result import append_jsonl, normalize_result, read_jsonl  # noqa: E402
 from cbmp.solvers.cplex_mip import solve_cplex  # noqa: E402
-from cbmp.solvers.gurobi_mip import solve_gurobi  # noqa: E402
+from cbmp.solvers.gurobi_mip import check_gurobi_license, solve_gurobi  # noqa: E402
 from cbmp.validator import certify_record  # noqa: E402
 
 
@@ -162,11 +164,220 @@ def estimate_sat_model_size(n: int, m: int, encoding: str) -> tuple[int, int]:
         variables = n * (n - 1)
         monotonicity = n * max(0, n - 2)
         all_different = (n * (n - 1) // 2) * n
-        edge_distance = m * n * n
+        edge_distance = 2 * m * max(0, n - 1)
         clauses = monotonicity + all_different + edge_distance
     else:
         raise ValueError(f"Unknown SAT encoding: {encoding}")
     return variables, clauses
+
+
+def _kill_process_tree(pid: int) -> None:
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    else:
+        import os
+        import signal
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def _execute_solver_in_process(
+    instance: dict[str, Any],
+    method: str,
+    metadata: dict[str, Any],
+    time_limit: float,
+    seed: int,
+    threads: int,
+    solver_output: bool,
+    run_started: float | None = None,
+) -> dict[str, Any]:
+    n = instance["n"]
+    edges = instance["edges"]
+    sat_method = method in ("sat_pairwise", "sat_order")
+    cp_method = method in ("cp_sat", "cplex_cp")
+    if run_started is None:
+        run_started = monotonic()
+    if sat_method:
+        from cbmp.solvers.sat import solve
+
+        graph = Graph(instance["graph_id"], n, tuple(edges))
+        preparation_time = monotonic() - run_started
+        remaining_time = float(time_limit) - preparation_time
+        if remaining_time <= 0:
+            return {
+                "status": "NO_SOLUTION",
+                "termination_reason": "timeout",
+                "optimality_proven": False,
+                "labeling": None,
+                "incumbent": None,
+                "lower_bound": None,
+                "build_time": preparation_time,
+                "solve_time": 0.0,
+                "total_time": preparation_time,
+            }
+        result = solve(graph, metadata["encoding"], remaining_time)
+        return {
+            "status": result.status,
+            "termination_reason": result.termination_reason,
+            "labeling": result.labels,
+            "incumbent": result.bandwidth,
+            "lower_bound": result.lower_bound,
+            "optimality_proven": result.status == "OPTIMAL",
+            "total_time": result.runtime_seconds,
+            "build_time": result.build_time + preparation_time,
+            "solve_time": result.solve_time,
+            "num_variables": result.num_variables,
+            "num_clauses": result.num_clauses,
+            "max_num_clauses": result.max_num_clauses,
+            "decision_history": result.decision_history,
+            "solver_version": result.solver_version,
+        }
+    if cp_method:
+        if method == "cplex_cp":
+            from cbmp.solvers.cplex_cp import solve_cplex_cp
+        else:
+            from cbmp.solvers.cp_sat import solve
+
+        graph = Graph(instance["graph_id"], n, tuple(edges))
+        preparation_time = monotonic() - run_started
+        remaining_time = float(time_limit) - preparation_time
+        if remaining_time <= 0:
+            return {
+                "status": "NO_SOLUTION",
+                "termination_reason": "timeout",
+                "optimality_proven": False,
+                "labeling": None,
+                "incumbent": None,
+                "lower_bound": None,
+                "build_time": preparation_time,
+                "solve_time": 0.0,
+                "total_time": preparation_time,
+            }
+        if method == "cplex_cp":
+            adapter_result = solve_cplex_cp(
+                graph.name, graph.n, graph.edges, metadata, seed, remaining_time, threads
+            )
+            adapter_result["build_time"] += preparation_time
+            return adapter_result
+        result = solve(graph, remaining_time, seed=seed, threads=threads)
+        return {
+            "status": result.status,
+            "termination_reason": result.termination_reason,
+            "labeling": result.labels,
+            "incumbent": result.bandwidth,
+            "lower_bound": result.lower_bound,
+            "optimality_proven": result.status == "OPTIMAL",
+            "total_time": result.runtime_seconds,
+            "build_time": result.build_time + preparation_time,
+            "solve_time": result.solve_time,
+            "num_variables": result.num_variables,
+            "solver_version": result.solver_version,
+        }
+    formulation = MIPFormulation(n, tuple(edges))
+    preparation_time = monotonic() - run_started
+    remaining_time = float(time_limit) - preparation_time
+    if remaining_time <= 0:
+        return {
+            "status": "NO_SOLUTION",
+            "termination_reason": "timeout",
+            "optimality_proven": False,
+            "labeling": None,
+            "incumbent": None,
+            "lower_bound": None,
+            "build_time": preparation_time,
+            "solve_time": 0.0,
+            "total_time": preparation_time,
+        }
+    adapter_result = SOLVER_REGISTRY[method](
+        formulation,
+        time_limit=remaining_time,
+        threads=threads,
+        output_flag=solver_output,
+    )
+    adapter_result["build_time"] = (
+        float(adapter_result.get("build_time") or 0.0) + preparation_time
+    )
+    return adapter_result
+
+
+def _execute_solver_with_hard_timeout(
+    instance: dict[str, Any],
+    method: str,
+    metadata: dict[str, Any],
+    time_limit: float,
+    seed: int,
+    threads: int,
+    solver_output: bool,
+    grace_seconds: float,
+) -> dict[str, Any]:
+    with tempfile.TemporaryDirectory() as tmpdir:
+        spec_path = Path(tmpdir) / "spec.json"
+        out_path = Path(tmpdir) / "out.json"
+        spec_path.write_text(
+            json.dumps({
+                "instance": {
+                    "graph_id": instance["graph_id"],
+                    "n": instance["n"],
+                    "edges": [list(e) for e in instance["edges"]],
+                },
+                "method": method,
+                "metadata": metadata,
+                "time_limit": float(time_limit),
+                "seed": seed,
+                "threads": threads,
+                "solver_output": solver_output,
+                "out_path": str(out_path),
+            }),
+            encoding="utf-8",
+        )
+        started = monotonic()
+        proc = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "--_run-single", str(spec_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            _, stderr = proc.communicate(timeout=float(time_limit) + float(grace_seconds))
+        except subprocess.TimeoutExpired:
+            _kill_process_tree(proc.pid)
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+            elapsed = monotonic() - started
+            return {
+                "status": "NO_SOLUTION",
+                "termination_reason": "timeout",
+                "optimality_proven": False,
+                "labeling": None,
+                "incumbent": None,
+                "lower_bound": None,
+                "build_time": None,
+                "solve_time": None,
+                "total_time": elapsed,
+                "error_type": "hard_timeout_killed",
+                "error_message": (
+                    f"Hard-killed after exceeding time_limit ({time_limit}s) "
+                    f"+ {grace_seconds}s grace"
+                ),
+            }
+        if not out_path.is_file():
+            raise RuntimeError(
+                f"Worker exited with code {proc.returncode} without output: "
+                f"{(stderr or '').strip()}"
+            )
+        payload = json.loads(out_path.read_text(encoding="utf-8"))
+        if payload.get("_worker_error"):
+            raise RuntimeError(payload["_worker_error"])
+        return payload
 
 
 def _git_commit_hash() -> str | None:
@@ -239,6 +450,11 @@ def run_benchmark(
     max_sat_variables = config.get("max_sat_variables")
     max_sat_clauses = config.get("max_sat_clauses")
     solver_output = bool(config.get("solver_output", False))
+    check_trivial_bound = bool(config.get("check_trivial_bound", "manifest" in config))
+    hard_timeout_grace = config.get(
+        "hard_timeout_grace_seconds",
+        5.0 if "manifest" in config else None,
+    )
 
     if not isinstance(instances, list) or not instances:
         raise ValueError("Config field 'instances' must be a non-empty list")
@@ -277,6 +493,19 @@ def run_benchmark(
             + ". Available methods: " + ", ".join(sorted(supported_methods))
         )
 
+    if (
+        not dry_run
+        and "gurobi_mip" in methods
+        and SOLVER_REGISTRY.get("gurobi_mip") is solve_gurobi
+    ):
+        license_info = check_gurobi_license()
+        if license_info["size_limited"]:
+            raise RuntimeError(
+                "Gurobi preflight failed: restricted pip license in use "
+                f"(LicenseID={license_info['license_id']}). "
+                "Run outside sandbox or configure GRB_LICENSE_FILE."
+            )
+
     loaded_instances = [_load_instance(item, base_dir) for item in instances]
     old_records = read_jsonl(output_path) if resume and output_path.exists() else []
     done = {_run_key(record) for record in old_records}
@@ -300,6 +529,15 @@ def run_benchmark(
         edges = instance["edges"]
         estimated_variables = n * n + 1
         estimated_constraints = 2 * n + len(edges) * n * n
+        identity_labels = list(range(n))
+        identity_bw = bandwidth(Graph(instance["graph_id"], n, tuple(edges)), identity_labels)
+        max_deg = instance.get("max_degree")
+        if max_deg is None:
+            max_deg = graph_statistics(n, edges)["max_degree"]
+        degree_lb = (int(max_deg) + 1) // 2
+        trivial_closure = check_trivial_bound and (
+            identity_bw == degree_lb or (n >= 2 and degree_lb == n // 2)
+        )
 
         for method in methods:
             sat_method = method in ("sat_pairwise", "sat_order")
@@ -316,6 +554,7 @@ def run_benchmark(
                 "normalized_graph_sha256": instance.get("normalized_graph_sha256"),
                 "max_degree": instance.get("max_degree"),
                 "isolated_vertices": instance.get("isolated_vertices"),
+                "identity_bandwidth": identity_bw,
                 "n": n,
                 "num_edges": len(edges),
                 "method": method,
@@ -349,6 +588,12 @@ def run_benchmark(
                     (max_sat_variables is not None and sat_variables > max_sat_variables)
                     or (max_sat_clauses is not None and sat_clauses > max_sat_clauses)
                 )
+            if dry_run and trivial_closure:
+                print(
+                    f"[DRY/TRIVIAL] {instance['graph_id']} / {method}: "
+                    f"n={n}, m={len(edges)}, lb={degree_lb}, identity={identity_bw}"
+                )
+                continue
             if dry_run and sat_method:
                 if sat_guarded:
                     print(
@@ -376,7 +621,28 @@ def run_benchmark(
                           f"constraints~{estimated_constraints:,}")
                 continue
 
-            if sat_method and sat_guarded:
+            if trivial_closure:
+                adapter_result = {
+                    "status": "OPTIMAL",
+                    "termination_reason": "completed",
+                    "optimality_proven": True,
+                    "incumbent": identity_bw,
+                    "lower_bound": degree_lb,
+                    "labeling": identity_labels,
+                    "build_time": 0.0,
+                    "solve_time": 0.0,
+                    "validation_time": 0.0,
+                    "total_time": 0.0,
+                    "trivial_bound_closure": True,
+                    "improved_over_identity": False,
+                }
+                certify_record(adapter_result, n, edges)
+                record = normalize_result(adapter_result, metadata=metadata)
+                print(
+                    f"[TRIV] {instance['graph_id']} / {method}: "
+                    f"closed at degree/identity bound {identity_bw}"
+                )
+            elif sat_method and sat_guarded:
                 record = normalize_result({
                     "status": "NO_SOLUTION",
                     "termination_reason": "error",
@@ -387,6 +653,8 @@ def run_benchmark(
                     "build_time": 0.0,
                     "solve_time": 0.0,
                     "total_time": 0.0,
+                    "trivial_bound_closure": False,
+                    "improved_over_identity": False,
                     "estimated_num_variables": sat_variables,
                     "estimated_num_clauses": sat_clauses,
                     "error_type": "preflight_model_size_limit",
@@ -410,6 +678,8 @@ def run_benchmark(
                     "build_time": 0.0,
                     "solve_time": 0.0,
                     "total_time": 0.0,
+                    "trivial_bound_closure": False,
+                    "improved_over_identity": False,
                     "estimated_num_variables": estimated_variables,
                     "estimated_num_constraints": estimated_constraints,
                     "error_type": "preflight_model_size_limit",
@@ -424,122 +694,47 @@ def run_benchmark(
                 print(f"[RUN ] {instance['graph_id']} / {method}: "
                       f"n={n}, m={len(edges)}")
                 run_started = monotonic()
+                use_hard_timeout = (
+                    hard_timeout_grace is not None
+                    and float(hard_timeout_grace) > 0
+                    and (
+                        method not in SOLVER_REGISTRY
+                        or SOLVER_REGISTRY[method] in (solve_gurobi, solve_cplex)
+                    )
+                )
                 try:
-                    if sat_method:
-                        from cbmp.solvers.sat import solve
-
-                        graph = Graph(instance["graph_id"], n, tuple(edges))
-                        preparation_time = monotonic() - run_started
-                        remaining_time = float(time_limit) - preparation_time
-
-                        if remaining_time <= 0:
-                            adapter_result = {
-                                "status": "NO_SOLUTION",
-                                "termination_reason": "timeout",
-                                "optimality_proven": False,
-                                "labeling": None,
-                                "incumbent": None,
-                                "lower_bound": None,
-                                "build_time": preparation_time,
-                                "solve_time": 0.0,
-                                "total_time": preparation_time,
-                            }
-                        else:
-                            result = solve(
-                                graph,
-                                metadata["encoding"],
-                                remaining_time,
-                            )
-                            adapter_result = {
-                                "status": result.status,
-                                "termination_reason": result.termination_reason,
-                                "labeling": result.labels,
-                                "incumbent": result.bandwidth,
-                                "lower_bound": result.lower_bound,
-                                "optimality_proven": result.status == "OPTIMAL",
-                                "total_time": result.runtime_seconds,
-                                "build_time": result.build_time + preparation_time,
-                                "solve_time": result.solve_time,
-                                "num_variables": result.num_variables,
-                                "num_clauses": result.num_clauses,
-                                "max_num_clauses": result.max_num_clauses,
-                                "decision_history": result.decision_history,
-                                "solver_version": result.solver_version,
-                            }
-                    elif cp_method:
-                        if method == "cplex_cp":
-                            from cbmp.solvers.cplex_cp import solve_cplex_cp
-                        else:
-                            from cbmp.solvers.cp_sat import solve
-
-                        graph = Graph(instance["graph_id"], n, tuple(edges))
-                        preparation_time = monotonic() - run_started
-                        remaining_time = float(time_limit) - preparation_time
-
-                        if remaining_time <= 0:
-                            adapter_result = {
-                                "status": "NO_SOLUTION",
-                                "termination_reason": "timeout",
-                                "optimality_proven": False,
-                                "labeling": None,
-                                "incumbent": None,
-                                "lower_bound": None,
-                                "build_time": preparation_time,
-                                "solve_time": 0.0,
-                                "total_time": preparation_time,
-                            }
-                        elif method == "cplex_cp":
-                            adapter_result = solve_cplex_cp(graph.name, graph.n, graph.edges,
-                                                            metadata, seed, remaining_time, threads)
-                            adapter_result["build_time"] += preparation_time
-                        else:
-                            result = solve(graph, remaining_time, seed=seed, threads=threads)
-                            adapter_result = {
-                                "status": result.status,
-                                "termination_reason": result.termination_reason,
-                                "labeling": result.labels,
-                                "incumbent": result.bandwidth,
-                                "lower_bound": result.lower_bound,
-                                "optimality_proven": result.status == "OPTIMAL",
-                                "total_time": result.runtime_seconds,
-                                "build_time": result.build_time + preparation_time,
-                                "solve_time": result.solve_time,
-                                "num_variables": result.num_variables,
-                                "solver_version": result.solver_version,
-                            }
+                    if use_hard_timeout:
+                        adapter_result = _execute_solver_with_hard_timeout(
+                            instance,
+                            method,
+                            metadata,
+                            float(time_limit),
+                            seed,
+                            threads,
+                            solver_output,
+                            float(hard_timeout_grace),
+                        )
                     else:
-                        formulation = MIPFormulation(n, tuple(edges))
-                        preparation_time = monotonic() - run_started
-                        remaining_time = float(time_limit) - preparation_time
-
-                        if remaining_time <= 0:
-                            adapter_result = {
-                                "status": "NO_SOLUTION",
-                                "termination_reason": "timeout",
-                                "optimality_proven": False,
-                                "labeling": None,
-                                "incumbent": None,
-                                "lower_bound": None,
-                                "build_time": preparation_time,
-                                "solve_time": 0.0,
-                                "total_time": preparation_time,
-                            }
-                        else:
-                            adapter_result = SOLVER_REGISTRY[method](
-                                formulation,
-                                time_limit=remaining_time,
-                                threads=threads,
-                                output_flag=solver_output,
-                            )
-                            adapter_result["build_time"] = (
-                                float(adapter_result.get("build_time") or 0.0)
-                                + preparation_time
-                            )
+                        adapter_result = _execute_solver_in_process(
+                            instance,
+                            method,
+                            metadata,
+                            float(time_limit),
+                            seed,
+                            threads,
+                            solver_output,
+                            run_started=run_started,
+                        )
                     # Validate every incumbent independently at the runner boundary.
                     validation_started = monotonic()
                     certify_record(adapter_result, n, edges)
                     validation_time = monotonic() - validation_started
                     adapter_result["validation_time"] = validation_time
+                    adapter_result["trivial_bound_closure"] = False
+                    inc = adapter_result.get("incumbent")
+                    adapter_result["improved_over_identity"] = bool(
+                        inc is not None and inc < identity_bw
+                    )
                     adapter_total = adapter_result.get("total_time")
                     runner_total = monotonic() - run_started
                     adapter_result["total_time"] = max(
@@ -558,6 +753,8 @@ def run_benchmark(
                             "incumbent": None,
                             "lower_bound": None,
                             "labeling": None,
+                            "trivial_bound_closure": False,
+                            "improved_over_identity": False,
                             # The failure may occur during build or solve, so do not
                             # invent a split. Preserve the measured end-to-end duration.
                             "build_time": None,
@@ -594,7 +791,29 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="Print planned model sizes without solving")
     parser.add_argument("--windows-job-memory-mib", type=int,
                         help="Limit committed memory of the Windows runner and its solver children")
+    parser.add_argument("--_run-single", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args._run_single is not None:
+        spec = json.loads(args._run_single.read_text(encoding="utf-8"))
+        out_path = Path(spec["out_path"])
+        try:
+            res = _execute_solver_in_process(
+                spec["instance"],
+                spec["method"],
+                spec["metadata"],
+                float(spec["time_limit"]),
+                int(spec["seed"]),
+                int(spec["threads"]),
+                bool(spec["solver_output"]),
+            )
+            out_path.write_text(json.dumps(res), encoding="utf-8")
+        except Exception as exc:
+            out_path.write_text(
+                json.dumps({"_worker_error": f"{type(exc).__name__}: {exc}"}),
+                encoding="utf-8",
+            )
+            return 1
+        return 0
     if args.windows_job_memory_mib is not None:
         if sys.platform != "win32" or args.windows_job_memory_mib < 1:
             parser.error("A Windows job requires Windows and a positive memory budget")

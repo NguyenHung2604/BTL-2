@@ -1,0 +1,15 @@
+{
+  "description": "Gurobi MIP with academic license on all 60 verified Harwell-Boeing graphs (30s budget, 1 thread, seed 0, 1M constraint guard).",
+  "manifest": "data/harwell_boeing_60_manifest.csv",
+  "methods": [
+    "gurobi_mip"
+  ],
+  "planned_methods": [],
+  "time_limit_seconds": 30,
+  "threads": 1,
+  "seed": 0,
+  "max_constraints": 1000000,
+  "output": "results/raw/harwell_boeing_60_gurobi_academic_30s.jsonl",
+  "resume": true,
+  "solver_output": false
+}
