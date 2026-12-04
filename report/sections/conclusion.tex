@@ -1,9 +1,12 @@
 \section{Conclusion}
-At matched thresholds, order produced fewer clauses. Under the same
-300-second budget on BCSSTK01, pairwise reached bandwidth 12 and order
-reached 13. Their last thresholds were 11 and 12, respectively.
-The five-method pilot independently certified 12 with OR-Tools CP-SAT.
-Both SAT encodings reached 9 on IBM32 and proved 4 on BCSPWR01 under the
-separate 10-second protocol. On BCSPWR02, the 300-second runs improved the identity bandwidth of 24 to 7 (pairwise) and 7 (order). These observations cover four of the six matrix graphs
-that actually reached SAT search. They do not establish a general runtime
-ranking.
+Replacing pointwise pair exclusion with $O(mn)$ interval constraints unlocks
+the main advantage of the order SAT encoding for CBMP. On BCSSTK01 under a
+300-second budget, the revised order encoding reduced the formula at $K=12$
+by $77.3\%$ relative to pairwise ($68{,}672$ vs.\ $302{,}640$ clauses), cut
+cumulative build time to $0.683$~seconds, and reached the optimal bandwidth
+of $12$. Across all 60 verified Harwell--Boeing graphs ($9\le n\le 5{,}005$)
+under a uniform 30-second budget, order SAT scaled up to $n=112$ and proved
+5 optima (vs.\ 3 for pairwise SAT and 1 for CPLEX MIP), while constraint
+programming scaled across the entire benchmark: OR-Tools CP-SAT solved 50
+graphs (5 optimal) up to $n=1{,}242$, and IBM CP Optimizer returned
+validated layouts on all 60 graphs (5 optimal) up to $n=5{,}005$.

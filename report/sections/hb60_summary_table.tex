@@ -1,0 +1,11 @@
+\begin{table}[htbp]\centering\small
+\caption{Outcome summary across all 60 verified Harwell--Boeing graphs ($9 \le n \le 5{,}005$) under a uniform 30-second budget (one thread, seed 0). Guard denotes preflight size-limit rejection; License denotes solver license limits.}
+\label{tab:hb60-summary}\begin{tabular}{lrrrrrrr}\hline
+Method & OPT & FEAS & No sol. & Guard & License & Max $n$ (OPT) & Max $n$ (Feas.)\\\hline
+Pairwise SAT & 3 & 6 & 0 & 51 & 0 & 66 & 72\\
+Order SAT & 5 & 7 & 0 & 48 & 0 & 66 & 112\\
+CP-SAT & 5 & 45 & 10 & 0 & 0 & 66 & 1242\\
+CP Optimizer & 5 & 55 & 0 & 0 & 0 & 112 & 5005\\
+CPLEX MIP & 1 & 8 & 0 & 51 & 0 & 9 & 72\\
+Gurobi MIP & 0 & 0 & 0 & 51 & 9 & -- & --\\
+\hline\end{tabular}\end{table}

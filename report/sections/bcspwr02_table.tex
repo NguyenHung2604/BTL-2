@@ -1,7 +1,7 @@
 \begin{table}[htbp]\centering\small
-\caption{BCSPWR02, 300 seconds per encoding. Variables, clauses and build/load time describe the first formula at $K=23$. Calls count decisions with recorded solver time. The last columns give the bounds at termination and the reason.}
-\label{tab:larger}\begin{tabular}{lrrrrcl}\hline
-Encoding & Variables & Clauses & Build (s) & Calls & [LB,UB] & Reason\\\hline
-Pairwise & 2,401 & 121,079 & 0.126 & 18 & [3,7] & timeout\\
-Order & 2,352 & 65,709 & 0.049 & 18 & [3,7] & timeout\\
+\caption{BCSPWR02 ($n=49$, $m=59$), 300 seconds per encoding. Variables, clauses at $K=23$ and $K=7$, cumulative build time across all calls, decision count, final bounds, and termination reason.}
+\label{tab:larger}\begin{tabular}{lrrrrrrc}\hline
+Encoding & Vars & Clauses ($K{=}23$) & Clauses ($K{=}7$) & Build (s) & Calls & [LB, UB] & Reason\\\hline
+Pairwise & 2,401 & 121,079 & 213,591 & 2.873 & 18 & [3, 7] & timeout\\
+Order ($O(mn)$) & 2,352 & 62,877 & 64,765 & 0.744 & 18 & [3, 7] & timeout\\
 \hline\end{tabular}\end{table}

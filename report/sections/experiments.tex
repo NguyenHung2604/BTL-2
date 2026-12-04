@@ -60,8 +60,12 @@ OR-Tools CP-SAT proved bandwidth 12 optimal in 46.686 s (record 8 of \path{resul
 validated feasible solutions but do not prove optimality within 60 seconds.
 On BP 400, CP-SAT returns a feasible solution but does not prove optimality
 within the time limit; the pairwise and order SAT encodings are rejected by
-the preflight guard because their estimated clause counts are approximately
-3.27 billion and 2.99 billion, respectively. The guard adds $mn^2$ possible edge clauses to each assignment count before choosing $K$. This upper estimate includes every ordered position pair; solver time for a guarded run is N/A.
+the preflight guard. In the historical pilot, their estimated clause counts
+were approximately 3.27 billion and 2.99 billion under the $mn^2$ edge-clause
+estimate; with the revised $O(mn)$ order encoding, the BP~400 upper estimate
+drops to approximately 284 million clauses (dominated by $n\binom{n}{2}$
+all-different clauses), which still exceeds the one-million-clause guard.
+Solver time for a guarded run is N/A.
 
 The new 60-second CPLEX Studio reruns proved bandwidth 4 optimal on
 JGL009 and returned a validated feasible layout of bandwidth 24 on

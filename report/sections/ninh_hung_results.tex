@@ -42,10 +42,10 @@ per entry. Thirteen entries come from the original batch at commit
 \texttt{9df7be6}. The JGL009 and BCSSTK01 entries for IBM CPLEX MIP
 come from Studio 22.2 reruns. The three Gurobi entries come from reruns with the same formulation, budget, and size guard.
 
-All six methods proved 4 on JGL009. On BCSSTK01, pairwise SAT and both CP
-engines reached 12, order SAT reached 13, Gurobi MIP reached 15, and CPLEX
-MIP reached 18. All six runs ended with a reported lower bound of 6 and
-without an optimality proof. CPLEX reported a solver bound of 1, which
+All six methods proved 4 on JGL009. On BCSSTK01, pairwise SAT, the revised
+$O(mn)$ order SAT, and both CP engines reached 12 (the earlier pointwise order
+encoding reached 13), Gurobi MIP reached 15, and CPLEX MIP reached 18. All six
+runs ended with a reported lower bound of 6 and without an optimality proof. CPLEX reported a solver bound of 1, which
 the independent degree bound strengthened to 6. On BP 400, pairwise SAT and
 order SAT were rejected by their estimated-size guards, and both MIP
 adapters were rejected by the one-million-constraint guard before solver
@@ -55,11 +55,12 @@ optimality within the time limit.
 
 Solver runtime is N/A for the four guarded BP~400 runs.
 
-\subsection{Experimental limitations}
+\subsection{Experimental limitations of the initial three-graph batch}
 The historical main manifest contains three graphs, not the full 28-instance
 candidate list in Table A.2 of Ren et al. The set provides a small dense,
-medium sparse, and larger sparse example, but is too small for broad
-statistical or scalability claims. BP 400 is an additional Harwell--Boeing /
+medium sparse, and larger sparse example, but is too small on its own for broad
+statistical or scalability claims; Subsection~\ref{sec:hb60} addresses this
+limitation by expanding the evaluation to 60 verified Harwell--Boeing graphs. BP 400 is an additional Harwell--Boeing /
 SMTAPE instance, not one of the 28 Table A.2 candidates. The graph edge count
 $m$ is the number of unique undirected edges after removing self-loops and
 merging duplicate or opposite-direction entries; it is not the raw matrix

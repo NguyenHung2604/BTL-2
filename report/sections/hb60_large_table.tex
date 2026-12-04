@@ -1,0 +1,10 @@
+\begin{table}[htbp]\centering\small
+\caption{Scalability summary on the 48 larger Harwell--Boeing graphs ($132 \le n \le 5{,}005$, 30-second budget). All four SAT and MIP methods are rejected by the one-million-clause/constraint preflight guard on every graph in this tier. Columns show how many graphs return a validated feasible layout (Feas.), how many time out without a layout (No sol.), and the median incumbent bandwidth over graphs where both CP engines found a layout.}
+\label{tab:hb60-large}\begin{tabular}{lrccccccc}\hline
+ & & \multicolumn{2}{c}{CP-SAT} & \multicolumn{2}{c}{CP Optimizer} & \multicolumn{3}{c}{Head-to-head (both feas.)}\\
+Size tier & Graphs & Feas. & No sol. & Feas. & No sol. & Shared & CP-SAT better & CP Opt. better\\\hline
+Medium ($132 \le n \le 361$) & 13 & 13 & 0 & 13 & 0 & 13 & 0 & 13\\
+Large ($419 \le n \le 878$) & 14 & 14 & 0 & 14 & 0 & 14 & 0 & 14\\
+Very large ($918 \le n \le 1{,}473$) & 16 & 11 & 5 & 16 & 0 & 11 & 0 & 11\\
+Extreme ($2{,}003 \le n \le 5{,}005$) & 5 & 0 & 5 & 5 & 0 & 0 & 0 & 0\\
+\hline\end{tabular}\end{table}

@@ -29,25 +29,34 @@ D(u,i)\lor
 D(v,i)
 \]
 prevents both vertices from occupying position $i$.
-\item \textbf{Cyclic distance bound.} If $K<0$, the encoding returns the
-empty clause $\square$, making the formula unsatisfiable. If
-$K\ge\lfloor n/2\rfloor$, every permutation satisfies the bound because
-the maximum possible cyclic distance is $\lfloor n/2\rfloor$, so no edge
-clauses are needed. For $0\le K<\lfloor n/2\rfloor$, the encoding adds
-the following clause for every edge $(u,v)\in E$ and every ordered pair
-of positions $(i,j)$ with $d_n(i,j)>K$:
-\[
-D(u,i)\lor
-D(v,j).
-\]
+\item \textbf{Cyclic distance bound (interval order encoding).} If $K<0$, the
+encoding returns the empty clause $\square$, making the formula unsatisfiable.
+If $K\ge\lfloor n/2\rfloor$, every permutation satisfies the bound because the
+maximum possible cyclic distance is $\lfloor n/2\rfloor$, so no edge clauses
+are needed. For $0\le K<\lfloor n/2\rfloor$, the condition
+$d_n(p(u),p(v))\le K$ is equivalent to forbidding
+$K+1 \le p(b)-p(a) \le n-K-1$ for both orientations
+$(a,b)\in\{(u,v),(v,u)\}$ of every edge $(u,v)\in E$. Using threshold variables,
+the entire forbidden interval for $p(b)$ at each position $i\in\{0,\ldots,n-K-2\}$
+of $p(a)$ is encoded in a single clause:
+\begin{align*}
+D(a,i) \lor y_{b,i+K} \lor \neg y_{b,i+n-K-1} &\qquad (0\le i\le K),\\
+y_{a,K} \lor \neg y_{a,i} \lor y_{b,i+K} &\qquad (K+1\le i\le n-K-2),
+\end{align*}
+where the boundary literal $\neg y_{b,n-1}$ is omitted whenever $i+n-K-1=n-1$
+(i.e., $i=K$, or $i=0$ when $K=0$). For $i>K$, replacing $D(a,i)$ by
+$y_{a,K}\lor\neg y_{a,i}$ forbids the entire rectangle
+$[K+1,i]\times[i+K+1,n-1]$ in one ternary clause, enabling stronger bound
+propagation than pointwise pair exclusion.
 \end{enumerate}
 
 \textbf{Encoding complexity.} For $n\ge 2$ and $K\ge 0$, the formula uses
 $n(n-1)=\Theta(n^2)$ Boolean variables, $n(n-2)=O(n^2)$ monotonicity
-clauses, and $n\binom{n}{2}=O(n^3)$ all-different clauses. The edge
-constraints contribute $O(mn^2)$ clauses. For even $n$ and $0\le K<n/2$,
-the exact number of edge clauses is $mn(n-2K-1)$. The total clause count
-is therefore $O(n^3+mn^2)$.
+clauses, and $n\binom{n}{2}=O(n^3)$ all-different clauses. For
+$0\le K<\lfloor n/2\rfloor$, each edge adds exactly $2(n-K-1)$ clauses
+($n-K-1$ per orientation), so the edge constraints contribute only
+$2m(n-K-1)=O(mn)$ clauses instead of $O(mn^2)$. The total clause count is
+therefore $O(n^3+mn)$, and each unit decrease in $K$ adds only $2m$ clauses.
 
 \subsection{Proof of correctness and optimality}
 \begin{cbmptheorem}
@@ -62,10 +71,14 @@ Suppose that a permutation $p$ satisfies the bound on every edge.
 Set $y_{v,t}$ to true exactly when $p(v)\le t$. All monotonicity clauses
 hold because $p(v)\le t$ implies $p(v)\le t+1$. Since $p$ assigns
 distinct positions to distinct vertices, at least one disjunct in each
-all-different clause is true. For every edge $(u,v)$ and every pair
-$(i,j)$ with $d_n(i,j)>K$, the bound on $p$ guarantees that
-$(p(u),p(v))\ne(i,j)$. Hence every edge clause holds, and $F(K)$ is
-satisfiable.
+all-different clause is true. For any edge $(u,v)$, orientation $(a,b)$, and
+$0\le i\le K$, if $p(a)=i$ then $d_n(p(a),p(b))\le K$ implies
+$p(b)\le i+K$ or $p(b)>i+n-K-1$, so $y_{b,i+K}\lor\neg y_{b,i+n-K-1}$ holds.
+For $K+1\le i\le n-K-2$, if $y_{a,K}$ is false and $y_{a,i}$ is true then
+$K+1\le p(a)\le i$; any $p(b)\ge i+K+1$ would satisfy
+$K+1\le p(b)-p(a)\le (n-1)-(K+1)=n-K-2<n-K$, contradicting
+$d_n(p(a),p(b))\le K$. Hence $y_{b,i+K}$ must be true, so every edge clause
+holds and $F(K)$ is satisfiable.
 
 Conversely, suppose that $\mathcal{M}$ satisfies $F(K)$. For each vertex
 $v$, the function \texttt{decode} selects the smallest index $t$ for
@@ -80,10 +93,16 @@ $y_{v,t}\iff p(v)\le t$ for every threshold $t$.
 \item \emph{Permutation and cyclic bandwidth bound.} If two vertices
 decoded to the same position $i$, both disjuncts in their all-different
 clause for $i$ would be false. Thus the $n$ vertices occupy $n$ distinct
-positions and $p$ is a permutation. When $K<\lfloor n/2\rfloor$, an edge
-with $d_n(p(u),p(v))>K$ would violate the clause for the ordered pair
-$(p(u),p(v))$. When $K\ge\lfloor n/2\rfloor$, the bound follows directly
-from $d_n(p(u),p(v))\le\lfloor n/2\rfloor\le K$.
+positions and $p$ is a permutation. When $K<\lfloor n/2\rfloor$, suppose for
+contradiction that some edge $(u,v)$ has $d_n(p(u),p(v))>K$. Orient the edge
+as $(a,b)$ with $p(b)>p(a)$, so $K+1\le p(b)-p(a)\le n-K-1$, and let
+$i=p(a)\le n-K-2$. If $i\le K$, then $D(a,i)$ is false, $y_{b,i+K}$ is false
+(since $p(b)\ge i+K+1$), and $\neg y_{b,i+n-K-1}$ is false whenever
+$i+n-K-1<n-1$ (since $p(b)\le i+n-K-1$), falsifying the clause for $i$.
+If $K+1\le i\le n-K-2$, then $y_{a,K}$ is false, $\neg y_{a,i}$ is false,
+and $y_{b,i+K}$ is false, again falsifying the clause for $i$. When
+$K\ge\lfloor n/2\rfloor$, the bound follows directly from
+$d_n(p(u),p(v))\le\lfloor n/2\rfloor\le K$.
 \end{itemize}
 The decoded permutation therefore has cyclic bandwidth at most $K$.
 \end{proof}
@@ -108,20 +127,21 @@ that the resulting layout had cyclic bandwidth~1.
 On \texttt{scrambled\_path8}, all four variants used Glucose3, the same
 initial bounds, the same sequence of thresholds ($3,2,1$), and a
 10-second budget for the full search. Both order-encoding variants proved
-that the optimum was~1. Rebuilding the solver at each threshold loaded
-1,320 input clauses across the search. Reusing the solver and adding
-clauses only for newly forbidden position pairs reduced this total to
-552. Both pairwise variants also attained the optimum of~1. Fixing vertex
-$0$ at position $0$ added one clause per threshold. These counts
-illustrate the cost of constructing the formulas on this instance.
-The per-threshold logs are in \path{results/raw/week8_ablation.jsonl}.
+that the optimum was~1. In the historical ablation before the $O(mn)$
+interval revision (\path{results/raw/week8_ablation.jsonl}), rebuilding the
+solver at each threshold loaded 1,320 input clauses across the search, while
+reusing the solver and adding clauses only for newly forbidden position pairs
+reduced this total to 552. Both pairwise variants also attained the optimum
+of~1. Fixing vertex $0$ at position $0$ added one clause per threshold.
 
 \subsection{Comparison with CP Optimizer}
 The constraint programming model uses integer position variables and
 cyclic distance constraints. All six methods used the same runner. On
 \texttt{path5} and \texttt{cycle6}, all six returned an optimal layout
 with cyclic bandwidth~1, and the validator independently checked each
-permutation. In the independent order/CP pilot on BCSSTK01
+permutation. In the historical 60-second order/CP pilot on BCSSTK01
 (\path{order_cp_pilot.jsonl}, records 26--27, commit \texttt{3d354ce}),
-order reached 13 and IBM CP Optimizer reached 12 in 60 seconds, each with
-lower bound 6. IBM CP Optimizer was outside the five-method day-8 pilot.
+the earlier pointwise order encoding reached 13 and IBM CP Optimizer reached
+12, each with lower bound 6. With the revised $O(mn)$ interval encoding,
+order SAT reaches 12 under the 300-second protocol and matches CP Optimizer
+on 9 of the 12 graphs with $n\le 112$ under the 30-second protocol.

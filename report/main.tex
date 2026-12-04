@@ -33,16 +33,21 @@
 \author{\mbox{Nguyen Minh Duc}~\mbox{(24021416)}}
 \author{\mbox{Ninh Ngoc Hung}~\mbox{(24021504)}}
 \begin{abstract}
-We compare pairwise and order SAT encodings for assigning the vertices of
-a graph to distinct positions on a circle while minimizing the longest
-cyclic edge distance. A three-instance Harwell--Boeing benchmark compares
-both encodings with four optimization baselines under a 300-second target.
-On BCSSTK01, order used 64,800 input clauses at threshold 23, compared
-with 116,784 for pairwise. Pairwise reached bandwidth 12 and order reached
-13; both runs retained a lower bound of 6. A separate five-method pilot
-certified 12 with OR-Tools CP-SAT in 46.686 seconds. In a 10-second
-supplement on two further matrices, both SAT methods certified 4 on
-BCSPWR01 and found layouts of bandwidth 9 on IBM32. A separate 300-second comparison on BCSPWR02 (49 vertices) includes both SAT encodings and Gurobi MIP.
+We compare pairwise and order SAT encodings for the Cyclic Bandwidth
+Minimization Problem (CBMP) alongside four exact optimization baselines
+(OR-Tools CP-SAT, IBM CP Optimizer, IBM CPLEX MIP, and Gurobi MIP) on
+60 verified Harwell--Boeing graphs ($9 \le n \le 5{,}005$). Reformulating
+the order encoding's cyclic-distance constraints from pointwise pair
+exclusion ($O(mn^2)$ clauses) to threshold-interval constraints reduces the
+edge-clause complexity to $2m(n-K-1)=O(mn)$. On BCSSTK01 ($n=48$, $m=176$)
+under a 300-second budget, the revised order encoding reduces total clauses
+at $K=12$ by $77.3\%$ relative to pairwise ($68{,}672$ vs.\ $302{,}640$),
+cuts cumulative build time from $5.746$~s to $0.683$~s, and reaches the
+optimal bandwidth $12$. Across all 60 Harwell--Boeing graphs under a uniform
+30-second budget, order SAT passes the one-million-clause guard on all 12
+graphs with $n\le 112$ and certifies 5 optima (versus 3 for pairwise SAT),
+while IBM CP Optimizer produces validated layouts on all 60 graphs up to
+$n=5{,}005$ and OR-Tools CP-SAT solves 50 graphs up to $n=1{,}242$.
 \end{abstract}
 \begin{keywords}
 Cyclic bandwidth \sep SAT encoding \sep graph labeling \sep constraint programming
@@ -110,8 +115,45 @@ bandwidth 24, so the first threshold is 23 and the initial lower bound
 is 3. Pairwise improved the upper bound to 7 and order to 7. Both retained the degree lower bound at timeout. The encodings ran sequentially for up to 300 seconds each using
 the main SAT settings. Table~\ref{tab:larger} reports the two SAT runs. With the same 300-second budget, Gurobi returned a validated layout of bandwidth 7 and a lower bound of 3 at timeout.
 \input{sections/bcspwr02_table}
+
+\subsection{Full 60-graph Harwell--Boeing benchmark}
+\label{sec:hb60}
+To overcome the small sample size of the initial three-graph pilot, we
+assembled a unified, checksum-verified manifest of 60 non-edgeless
+Harwell--Boeing graphs (\path{data/harwell_boeing_60_manifest.csv}) by
+combining the 55 valid matrices extracted from the staged NIST archives
+(\texttt{bcsstruc1}, \texttt{dwt}, \texttt{pores}, and \texttt{sherman}; 9
+diagonal-only matrices with $m=0$ are excluded) with the 5 additional
+matrices from the earlier manifests (\texttt{jgl009}, \texttt{ibm32},
+\texttt{bcspwr01}, \texttt{bcspwr02}, and \texttt{bp\_\_\_400}). All six
+methods were executed sequentially on all 60 graphs ($360$ planned runs)
+under a uniform 30-second end-to-end budget, one thread, seed zero, and the
+same one-million-clause/constraint preflight size guard.
+
+Table~\ref{tab:hb60-summary} summarizes outcomes across all 60 graphs,
+Figure~\ref{fig:hb60-scalability} visualizes outcome coverage and incumbent
+scaling, Table~\ref{tab:hb60-small} details all 12 graphs with $n\le 112$,
+and Table~\ref{tab:hb60-large} summarizes the 48 larger graphs
+($132\le n\le 5{,}005$), with complete per-instance CP results listed in
+Table~\ref{tab:hb60-appendix}.
+
+\input{sections/hb60_summary_table}
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{hb60_scalability}
+\caption{Uniform 30-second six-method benchmark across all 60 verified
+Harwell--Boeing graphs ($9\le n\le 5{,}005$). (a)~Outcome breakdown by
+method; (b)~validated incumbent bandwidth versus graph order $n$ on log--log
+axes for Order SAT ($O(mn)$), OR-Tools CP-SAT, and IBM CP Optimizer.}
+\label{fig:hb60-scalability}\end{figure}
+\input{sections/hb60_small_table}
+\input{sections/hb60_large_table}
+
 \input{sections/discussion}
 \input{sections/conclusion}
+
+\appendix
+\section{Complete results on the 48 larger Harwell--Boeing graphs}
+\input{sections/hb60_appendix_table}
 
 \section*{Author contributions}
 
@@ -134,7 +176,9 @@ integrated CP-SAT into the runner, produced benchmark tables and plots,
 and analyzed model size and scalability.
 
 \section*{Data availability}
-The repository linked below includes the original and supplemental data
+The unified 60-graph Harwell--Boeing manifest is \path{data/harwell_boeing_60_manifest.csv} (combining \path{data/harwell_boeing_manifest.csv} with the earlier manifests), with the uniform 30-second six-method log in \path{results/raw/harwell_boeing_60_six_methods_30s.jsonl} (config \path{configs/harwell_boeing_60_six_methods_30s.json}) and the 300-second revised $O(mn)$ order SAT reruns on BCSSTK01 and BCSPWR02 in \path{results/raw/order_fixed_300s_rerun.jsonl} (config \path{configs/order_fixed_300s_rerun.json}). Running \texttt{python scripts/generate\_hb60\_report.py} regenerates all 60-graph tables, audit CSVs (\path{results/summary/hb60_audit/}), and \texttt{cnsplots} figures.
+
+The repository linked below also preserves the original and supplemental data
 manifests (\path{data/manifest.csv} and \path{data/manifest_supplement.csv}).
 The five-method pilot and benchmark are \path{results/pilot_day8.jsonl} and
 \path{results/benchmark_day8.jsonl}. Under \path{results/raw/}, the day-6
