@@ -1,12 +1,24 @@
 \section{Conclusion}
-Replacing pointwise pair exclusion with $O(mn)$ interval constraints unlocks
-the main advantage of the order SAT encoding for CBMP. On BCSSTK01 under a
-300-second budget, the revised order encoding reduced the formula at $K=12$
-by $77.3\%$ relative to pairwise ($68{,}672$ vs.\ $302{,}640$ clauses), cut
-cumulative build time to $0.683$~seconds, and reached the optimal bandwidth
-of $12$. Across all 60 verified Harwell--Boeing graphs ($9\le n\le 5{,}005$)
-under a uniform 30-second budget, order SAT scaled up to $n=112$ and proved
-5 optima (vs.\ 3 for pairwise SAT and 1 for CPLEX MIP), while constraint
-programming scaled across the entire benchmark: OR-Tools CP-SAT solved 50
-graphs (5 optimal) up to $n=1{,}242$, and IBM CP Optimizer returned
-validated layouts on all 60 graphs (5 optimal) up to $n=5{,}005$.
+Combining $O(mn)$ threshold-interval edge constraints with Channeled
+Sequential Counter AMO~\cite{Sinz2005} reduces the total size of the order SAT
+encoding for CBMP from $O(n^3+mn^2)$ to $O(n^2+mn)$. On BCSSTK01 under a
+300-second budget, this encoding reduced the formula at $K=12$ by $92.3\%$
+relative to pairwise ($23{,}408$ vs.\ $302{,}640$ clauses), cut cumulative
+build time to $0.328$~s (vs.\ $0.683$~s with pairwise AMO and $3.390$~s for
+pairwise), and found a validated layout of
+bandwidth $12$ ($K=11$ timed out as \texttt{UNKNOWN}; optimality of $12$ was
+certified by CP-SAT in a separate 60-second run). Across 58 distinct
+Harwell--Boeing graphs (60 matrices, $9\le n\le 5{,}005$) under a uniform
+30-second budget (v3), Order SAT with Sinz AMO cleared the one-million-clause
+guard on 21 distinct graphs up to $n=245$ with zero hard-kills, certified 3
+nontrivial optima plus 2 trivial bound closures, and improved over the
+identity layout on 9 graphs (up to $n=87$, including \texttt{dwt\_87}),
+compared with 2 nontrivial optima (plus 2 trivial), 8 improvements up to
+$n=72$, and 48 guarded graphs for Pairwise SAT. Under full licenses, Gurobi
+MIP improved over identity on 7 of the 8
+nontrivial unguarded graphs versus 3 for CPLEX MIP, though neither closed a
+nontrivial optimum in 30~s. On larger graphs, where SAT ($n\ge 307$) and MIP
+($n\ge 132$) exceed the preflight guard, constraint programming remained
+effective: CP-SAT improved over identity on 24 distinct graphs (3 nontrivial
+optima), and IBM CP Optimizer improved over identity on 44 distinct graphs
+(4 nontrivial optima, up to $n=2{,}003$).

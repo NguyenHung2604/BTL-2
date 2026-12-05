@@ -13,8 +13,8 @@ rows for position pairs whose cyclic distance is zero.
 \begin{table}[t]
 \centering
 \small
-\caption{Estimated size of the shared MIP formulation on the verified graph
-set. Counts are computed before invoking either optimizer.}
+\caption{Estimated size of the shared MIP formulation on the initial
+three-graph set. Counts are computed before invoking either optimizer.}
 \label{tab:mip-model-size}
 \begin{tabular}{lrrrr}
 \hline
@@ -66,8 +66,11 @@ $m$ is the number of unique undirected edges after removing self-loops and
 merging duplicate or opposite-direction entries; it is not the raw matrix
 nonzero count.
 
-Both MIP solvers produced validated layouts on four matrix graphs:
-JGL009, BCSSTK01, IBM32 and BCSPWR01. Only JGL009 yielded an optimality
-proof from both. The other three comparisons measure the layouts and
-bounds reached within each budget. BP~400 provides a model-size estimate
-only, and the BCSPWR02 experiment compares both SAT encodings with Gurobi MIP.
+In the expanded 60-matrix (58 distinct-graph) 30-second v2 benchmark
+(Subsection~\ref{sec:hb60}), both CPLEX MIP and Gurobi MIP (run with academic
+license \texttt{LicenseID 2874474}, zero license errors) closed the two
+trivial-bound instances and produced validated layouts on all 8 remaining
+unguarded graphs ($n\le 72$); Gurobi improved over the identity layout on 7 of
+those 8 graphs, compared with 3 for CPLEX MIP. On all 48 distinct graphs with
+$n>72$ (excluding the trivial-bound clique \texttt{bcsstk02}), both MIP
+adapters exceeded the one-million-constraint preflight guard.

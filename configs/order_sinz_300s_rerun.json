@@ -1,0 +1,27 @@
+{
+  "description": "300-second rerun of Order SAT with Channeled Sequential Counter AMO (Sinz, O(n^2 + mn)) on BCSSTK01 and BCSPWR02.",
+  "instances": [
+    {
+      "graph_id": "bcsstk01",
+      "path": "data/benchmarks/harwell_boeing/graphs/bcsstk01.json"
+    },
+    {
+      "graph_id": "bcspwr02",
+      "path": "data/benchmarks/harwell_boeing/graphs/bcspwr02.json"
+    }
+  ],
+  "methods": [
+    "sat_order"
+  ],
+  "planned_methods": [],
+  "time_limit_seconds": 300,
+  "hard_timeout_grace_seconds": 5.0,
+  "check_trivial_bound": true,
+  "threads": 1,
+  "seed": 0,
+  "max_sat_variables": 1000000,
+  "max_sat_clauses": 1000000,
+  "output": "results/raw/order_sinz_300s_rerun.jsonl",
+  "resume": true,
+  "solver_output": false
+}

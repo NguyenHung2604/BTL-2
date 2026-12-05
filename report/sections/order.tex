@@ -7,7 +7,7 @@ cyclic bandwidth. The cyclic distance between positions $i$ and $j$ is
 \[
 d_n(i,j)=\min\bigl(|i-j|,\;n-|i-j|\bigr).
 \]
-The order encoding in \texttt{order.py} represents the position $p(v)$ of
+The order encoding~\cite{Tamura2009} in \texttt{order.py} represents the position $p(v)$ of
 each vertex $v$ using Boolean threshold variables $y_{v,t}$ for
 $t\in\{0,\ldots,n-2\}$, where
 \[
@@ -19,16 +19,33 @@ always true. The CNF formula $F(K)$ contains three groups of constraints.
 \item \textbf{Monotonicity.} For each $v\in V$ and $0\le t\le n-3$,
 the clause $\neg y_{v,t}\lor y_{v,t+1}$ enforces the implication
 $p(v)\le t\implies p(v)\le t+1$.
-\item \textbf{All-different constraint.} The function
-\texttt{different\_from(v, i, n)} encodes $D(v,i)$, the condition $p(v)\ne i$, as
-$(p(v)\le i-1)\lor(p(v)>i)$. This simplifies to $\neg y_{v,0}$ at $i=0$
-and to $y_{v,n-2}$ at $i=n-1$. For each pair of vertices $u<v$ and
-each position $i$, the clause
+\item \textbf{All-different constraint (Channeled Sequential Counter AMO).}
+For $n=2$, the two clauses $\neg y_{0,0}\lor\neg y_{1,0}$ and
+$y_{0,0}\lor y_{1,0}$ forbid both vertices from occupying the same position.
+For $n\ge 3$, encoding $p(u)\ne p(v)$ pairwise for every $(u,v,i)$ would
+require $n\binom{n}{2}=O(n^3)$ clauses. Instead, we define an indicator
+literal $x(v,i)$ for the event $p(v)=i$: at the boundaries we reuse
+$x(v,0)=y_{v,0}$ and $x(v,n-1)=\neg y_{v,n-2}$ without new variables, and for
+each interior position $1\le i\le n-2$ we introduce a fresh Boolean variable
+$x_{v,i}$ linked by the one-way channeling clause
 \[
-D(u,i)\lor
-D(v,i)
+y_{v,i-1} \lor \neg y_{v,i} \lor x_{v,i}
+\qquad \bigl(p(v)=i \implies x_{v,i}\bigr).
 \]
-prevents both vertices from occupying position $i$.
+For each position $i\in\{0,\ldots,n-1\}$, we then enforce
+$\sum_{v=0}^{n-1} x(v,i)\le 1$ using Sinz's sequential counter
+at-most-one (AMO) encoding~\cite{Sinz2005} with $n-2$ auxiliary counter
+variables $s_{1,i},\ldots,s_{n-2,i}$:
+\begin{align*}
+&\neg x(0,i)\lor s_{1,i},\quad \neg x(1,i)\lor s_{1,i},\quad \neg x(0,i)\lor\neg x(1,i), \\
+&\neg s_{u-1,i}\lor s_{u,i},\quad \neg x(u,i)\lor s_{u,i},\quad \neg s_{u-1,i}\lor\neg x(u,i)
+ \qquad (2\le u\le n-2), \\
+&\neg s_{n-2,i}\lor\neg x(n-1,i).
+\end{align*}
+For the edge constraints below, the helper \texttt{different\_from(v, i, n)}
+still expresses $D(v,i)\equiv(p(v)\ne i)$ directly as
+$(p(v)\le i-1)\lor(p(v)>i)$ (simplifying to $\neg y_{v,0}$ at $i=0$ and
+$y_{v,n-2}$ at $i=n-1$).
 \item \textbf{Cyclic distance bound (interval order encoding).} If $K<0$, the
 encoding returns the empty clause $\square$, making the formula unsatisfiable.
 If $K\ge\lfloor n/2\rfloor$, every permutation satisfies the bound because the
@@ -50,13 +67,16 @@ $[K+1,i]\times[i+K+1,n-1]$ in one ternary clause, enabling stronger bound
 propagation than pointwise pair exclusion.
 \end{enumerate}
 
-\textbf{Encoding complexity.} For $n\ge 2$ and $K\ge 0$, the formula uses
-$n(n-1)=\Theta(n^2)$ Boolean variables, $n(n-2)=O(n^2)$ monotonicity
-clauses, and $n\binom{n}{2}=O(n^3)$ all-different clauses. For
-$0\le K<\lfloor n/2\rfloor$, each edge adds exactly $2(n-K-1)$ clauses
-($n-K-1$ per orientation), so the edge constraints contribute only
-$2m(n-K-1)=O(mn)$ clauses instead of $O(mn^2)$. The total clause count is
-therefore $O(n^3+mn)$, and each unit decrease in $K$ adds only $2m$ clauses.
+\textbf{Encoding complexity.} For $n\ge 3$ and $K\ge 0$, the formula uses
+$n(n-1)$ threshold variables, $n(n-2)$ interior channeling variables, and
+$n(n-2)$ sequential-counter variables, totaling $3n^2-5n=\Theta(n^2)$ Boolean
+variables. The permutation constraints use $n(n-2)$ monotonicity clauses,
+$n(n-2)$ channeling clauses, and $n(3n-5)$ Sinz AMO clauses, totaling
+$5n^2-9n=\Theta(n^2)$ clauses. For $0\le K<\lfloor n/2\rfloor$, each edge adds
+exactly $2(n-K-1)$ clauses ($n-K-1$ per orientation), contributing
+$2m(n-K-1)=O(mn)$ edge clauses. The total formula size is therefore
+$O(n^2+mn)$, eliminating the $O(n^3)$ all-different bottleneck; each unit
+decrease in $K$ adds only $2m$ clauses.
 
 \subsection{Proof of correctness and optimality}
 \begin{cbmptheorem}
@@ -68,14 +88,18 @@ $d_n(p(u),p(v))\le K$ for every edge $(u,v)\in E$.
 
 \begin{proof}
 Suppose that a permutation $p$ satisfies the bound on every edge.
-Set $y_{v,t}$ to true exactly when $p(v)\le t$. All monotonicity clauses
-hold because $p(v)\le t$ implies $p(v)\le t+1$. Since $p$ assigns
-distinct positions to distinct vertices, at least one disjunct in each
-all-different clause is true. For any edge $(u,v)$, orientation $(a,b)$, and
-$0\le i\le K$, if $p(a)=i$ then $d_n(p(a),p(b))\le K$ implies
-$p(b)\le i+K$ or $p(b)>i+n-K-1$, so $y_{b,i+K}\lor\neg y_{b,i+n-K-1}$ holds.
-For $K+1\le i\le n-K-2$, if $y_{a,K}$ is false and $y_{a,i}$ is true then
-$K+1\le p(a)\le i$; any $p(b)\ge i+K+1$ would satisfy
+Set $y_{v,t}$ to true iff $p(v)\le t$. All monotonicity clauses hold because
+$p(v)\le t$ implies $p(v)\le t+1$. For $n=2$, $p(0)\ne p(1)$ satisfies both
+collision clauses. For $n\ge 3$, set $x_{v,i}$ to true iff $p(v)=i$
+($1\le i\le n-2$) and $s_{u,i}$ to true iff $\exists w\le u$ with $p(w)=i$
+($1\le u\le n-2$). Every channeling clause holds by definition of $x_{v,i}$,
+and every Sinz AMO clause holds because $p$ assigns at most one vertex to each
+position $i$, so $s_{u-1,i}$ and $x(u,i)$ are never simultaneously true. For
+any edge $(u,v)$, orientation $(a,b)$, and $0\le i\le K$, if $p(a)=i$ then
+$d_n(p(a),p(b))\le K$ implies $p(b)\le i+K$ or $p(b)>i+n-K-1$, so
+$y_{b,i+K}\lor\neg y_{b,i+n-K-1}$ holds. For $K+1\le i\le n-K-2$, if
+$y_{a,K}$ is false and $y_{a,i}$ is true then $K+1\le p(a)\le i$; any
+$p(b)\ge i+K+1$ would satisfy
 $K+1\le p(b)-p(a)\le (n-1)-(K+1)=n-K-2<n-K$, contradicting
 $d_n(p(a),p(b))\le K$. Hence $y_{b,i+K}$ must be true, so every edge clause
 holds and $F(K)$ is satisfiable.
@@ -90,9 +114,16 @@ the first true index is $0$, giving $p(v)=0$. If all are false, the
 decoder returns $p(v)=n-1$, consistent with the upper boundary
 convention. Thus each vertex receives a unique position satisfying
 $y_{v,t}\iff p(v)\le t$ for every threshold $t$.
-\item \emph{Permutation and cyclic bandwidth bound.} If two vertices
-decoded to the same position $i$, both disjuncts in their all-different
-clause for $i$ would be false. Thus the $n$ vertices occupy $n$ distinct
+\item \emph{Permutation and cyclic bandwidth bound.} For $n=2$, the two
+collision clauses force $p(0)\ne p(1)$. For $n\ge 3$, if a vertex $v$ decodes
+to position $i$, then $x(v,i)$ must be true: directly when $i\in\{0,n-1\}$,
+and via the channeling clause $y_{v,i-1}\lor\neg y_{v,i}\lor x_{v,i}$ when
+$1\le i\le n-2$ (since $y_{v,i-1}$ is false and $y_{v,i}$ is true). If two
+distinct vertices $u<v$ decoded to the same position $i$, then both $x(u,i)$
+and $x(v,i)$ would be true. If $u=0,v=1$, this falsifies
+$\neg x(0,i)\lor\neg x(1,i)$; otherwise the counter propagation clauses force
+$s_{w,i}$ to be true for every $w\in\{\max(1,u),\ldots,v-1\}$, falsifying
+$\neg s_{v-1,i}\lor\neg x(v,i)$. Thus all $n$ vertices occupy distinct
 positions and $p$ is a permutation. When $K<\lfloor n/2\rfloor$, suppose for
 contradiction that some edge $(u,v)$ has $d_n(p(u),p(v))>K$. Orient the edge
 as $(a,b)$ with $p(b)>p(a)$, so $K+1\le p(b)-p(a)\le n-K-1$, and let
@@ -113,35 +144,15 @@ therefore monotone over the integer interval $[0,\lfloor n/2\rfloor]$.
 A search for the smallest satisfiable threshold therefore finds the global
 optimum. Our benchmark starts from the identity bandwidth $B$, rebuilds
 the solver at $K=B-1$, and uses each improved validated bandwidth to set
-the next threshold. Only the controlled incremental variant retains clauses
-between decreasing thresholds.
+the next threshold.
 
-\subsection{Verification and controlled comparison}
-In the smoke tests on \texttt{path5} and \texttt{cycle6}, the initial
-layout had cyclic bandwidth~1 on both graphs, matching the degree-based
-lower bound. The runner therefore terminated immediately in both cases.
-A separate check in \path{scripts/inc_order.py} built the CNF formulas
-for $K=0$ and $K=1$, decoded the first satisfying assignment, and verified
-that the resulting layout had cyclic bandwidth~1.
-
-On \texttt{scrambled\_path8}, all four variants used Glucose3, the same
-initial bounds, the same sequence of thresholds ($3,2,1$), and a
-10-second budget for the full search. Both order-encoding variants proved
-that the optimum was~1. In the historical ablation before the $O(mn)$
-interval revision (\path{results/raw/week8_ablation.jsonl}), rebuilding the
-solver at each threshold loaded 1,320 input clauses across the search, while
-reusing the solver and adding clauses only for newly forbidden position pairs
-reduced this total to 552. Both pairwise variants also attained the optimum
-of~1. Fixing vertex $0$ at position $0$ added one clause per threshold.
-
-\subsection{Comparison with CP Optimizer}
-The constraint programming model uses integer position variables and
-cyclic distance constraints. All six methods used the same runner. On
-\texttt{path5} and \texttt{cycle6}, all six returned an optimal layout
-with cyclic bandwidth~1, and the validator independently checked each
-permutation. In the historical 60-second order/CP pilot on BCSSTK01
-(\path{order_cp_pilot.jsonl}, records 26--27, commit \texttt{3d354ce}),
-the earlier pointwise order encoding reached 13 and IBM CP Optimizer reached
-12, each with lower bound 6. With the revised $O(mn)$ interval encoding,
-order SAT reaches 12 under the 300-second protocol and matches CP Optimizer
-on 9 of the 12 graphs with $n\le 112$ under the 30-second protocol.
+\subsection{Correctness verification}
+We verified the encoding and decoder against exhaustive brute-force optima on
+small graphs ($n\le 7$) and on three synthetic checks: \texttt{path5},
+\texttt{cycle6}, and \texttt{scrambled\_path8} (a path on $8$ vertices whose
+identity layout has bandwidth $4$ while the optimum is $1$). On \texttt{path5}
+and \texttt{cycle6}, \path{scripts/inc_order.py} confirms that $F(0)$ is
+unsatisfiable and $F(1)$ decodes to a validated permutation of bandwidth~$1$.
+On \texttt{scrambled\_path8}, both SAT encodings and all four exact baselines
+return independently validated permutations of bandwidth~$1$ and certify
+optimality.

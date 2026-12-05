@@ -1,29 +1,29 @@
-\begin{table}[htbp]\centering\scriptsize
-\caption{Complete 30-second results for CP-SAT and IBM CP Optimizer on all 48 larger Harwell--Boeing graphs ($n \ge 132$). All SAT and MIP methods are guarded by the preflight limit on these graphs. Entries show validated incumbent bandwidth (or \texttt{--} when no layout was found before timeout); LB is the degree bound $\lceil\Delta(G)/2\rceil$.}
-\label{tab:hb60-appendix}\setlength{\tabcolsep}{3pt}\begin{tabular}{lrrrcc|lrrrcc}\hline
-Instance & $n$ & $m$ & LB & CP-SAT & CP Opt. & Instance & $n$ & $m$ & LB & CP-SAT & CP Opt.\\\hline
-\texttt{bcsstk04} & 132 & 1,758 & 23 & 46 & 38 & \texttt{bp\_\_\_400} & 822 & 4,015 & 147 & 411 & 350\\
-\texttt{bcsstk05} & 153 & 1,135 & 12 & 23 & 20 & \texttt{dwt\_869} & 869 & 3,208 & 7 & 394 & 225\\
-\texttt{dwt\_162} & 162 & 510 & 4 & 39 & 16 & \texttt{dwt\_878} & 878 & 3,285 & 5 & 437 & 365\\
-\texttt{dwt\_193} & 193 & 1,650 & 15 & 60 & 58 & \texttt{dwt\_918} & 918 & 3,233 & 6 & 458 & 375\\
-\texttt{dwt\_198} & 198 & 597 & 6 & 35 & 17 & \texttt{dwt\_992} & 992 & 7,876 & 9 & -- & 470\\
-\texttt{dwt\_209} & 209 & 767 & 8 & 79 & 36 & \texttt{sherman1} & 1000 & 1,375 & 3 & 492 & 67\\
-\texttt{dwt\_221} & 221 & 704 & 6 & 79 & 34 & \texttt{dwt\_1005} & 1005 & 3,808 & 13 & 501 & 437\\
-\texttt{dwt\_234} & 234 & 300 & 5 & 23 & 19 & \texttt{dwt\_1007} & 1007 & 3,784 & 5 & 502 & 111\\
-\texttt{dwt\_245} & 245 & 608 & 6 & 57 & 26 & \texttt{bcsstk08} & 1074 & 5,943 & 169 & 537 & 499\\
-\texttt{dwt\_307} & 307 & 1,108 & 4 & 128 & 36 & \texttt{sherman2} & 1080 & 14,630 & 21 & -- & 221\\
-\texttt{dwt\_310} & 310 & 1,069 & 5 & 123 & 12 & \texttt{bcsstk09} & 1083 & 8,677 & 11 & 541 & 62\\
-\texttt{dwt\_346} & 346 & 1,440 & 9 & 158 & 39 & \texttt{bcsstk10} & 1086 & 10,492 & 13 & 543 & 37\\
-\texttt{dwt\_361} & 361 & 1,296 & 4 & 157 & 14 & \texttt{bcsstm10} & 1086 & 10,503 & 13 & 543 & 37\\
-\texttt{dwt\_419} & 419 & 1,572 & 6 & 196 & 63 & \texttt{sherman4} & 1104 & 1,341 & 3 & 519 & 292\\
-\texttt{bcsstm07} & 420 & 3,416 & 13 & 205 & 47 & \texttt{pores\_2} & 1224 & 5,822 & 15 & 612 & 471\\
-\texttt{bcsstk06} & 420 & 3,720 & 14 & 206 & 47 & \texttt{dwt\_1242} & 1242 & 4,592 & 6 & 621 & 578\\
-\texttt{bcsstk07} & 420 & 3,720 & 14 & 206 & 47 & \texttt{bcsstm12} & 1473 & 9,093 & 11 & -- & 647\\
-\texttt{dwt\_492} & 492 & 1,332 & 5 & 222 & 64 & \texttt{bcsstk11} & 1473 & 16,384 & 16 & -- & 650\\
-\texttt{dwt\_503} & 503 & 2,762 & 12 & 247 & 114 & \texttt{bcsstk12} & 1473 & 16,384 & 16 & -- & 650\\
-\texttt{dwt\_512} & 512 & 1,495 & 7 & 237 & 29 & \texttt{bcsstm13} & 2003 & 9,970 & 35 & -- & 519\\
-\texttt{pores\_3} & 532 & 1,850 & 5 & 258 & 70 & \texttt{bcsstk13} & 2003 & 40,940 & 47 & -- & 1001\\
-\texttt{dwt\_592} & 592 & 2,256 & 7 & 281 & 198 & \texttt{dwt\_2680} & 2680 & 11,173 & 9 & -- & 1340\\
-\texttt{dwt\_607} & 607 & 2,262 & 7 & 296 & 91 & \texttt{sherman5} & 3312 & 11,025 & 10 & -- & 1106\\
-\texttt{dwt\_758} & 758 & 2,618 & 5 & 375 & 199 & \texttt{sherman3} & 5005 & 7,514 & 3 & -- & 385\\
+\begin{table}[pos=h!]\centering\scriptsize\renewcommand{\arraystretch}{0.90}
+\caption{Complete 30-second v3 results for Order SAT (Ord, Sinz AMO), CP-SAT (CP-S), and IBM CP Optimizer (CP-O) on all 48 larger Harwell--Boeing matrices ($n \ge 132$; 46 distinct graphs, with \textsuperscript{*} marking exact duplicates \texttt{bcsstk07}$\equiv$\texttt{bcsstk06} and \texttt{bcsstk12}$\equiv$\texttt{bcsstk11}). Pairwise SAT and both MIP methods are guarded on all 48 matrices. LB is $\lceil\Delta(G)/2\rceil$; Id.\ is identity bandwidth; \texttt{G} denotes preflight guard; \texttt{--} denotes timeout without a layout.}
+\label{tab:hb60-appendix}\setlength{\tabcolsep}{1.8pt}\begin{tabular}{lrrrrccc|lrrrrccc}\hline
+Instance & $n$ & $m$ & LB & Id. & Ord & CP-S & CP-O & Instance & $n$ & $m$ & LB & Id. & Ord & CP-S & CP-O\\\hline
+\texttt{bcsstk04} & 132 & 1,758 & 23 & 47 & 47 & 45 & 38 & \texttt{bp\_\_\_400} & 822 & 4,015 & 147 & 411 & G & 411 & 352\\
+\texttt{bcsstk05} & 153 & 1,135 & 12 & 28 & 28 & 28 & 20 & \texttt{dwt\_869} & 869 & 3,208 & 7 & 335 & G & 335 & 237\\
+\texttt{dwt\_162} & 162 & 510 & 4 & 81 & 81 & 43 & 16 & \texttt{dwt\_878} & 878 & 3,285 & 5 & 436 & G & 375 & 371\\
+\texttt{dwt\_193} & 193 & 1,650 & 15 & 62 & 62 & 60 & 58 & \texttt{dwt\_918} & 918 & 3,233 & 6 & 451 & G & 451 & 375\\
+\texttt{dwt\_198} & 198 & 597 & 6 & 36 & 36 & 36 & 17 & \texttt{dwt\_992} & 992 & 7,876 & 9 & 496 & G & -- & 477\\
+\texttt{dwt\_209} & 209 & 767 & 8 & 104 & 104 & 70 & 36 & \texttt{sherman1} & 1000 & 1,375 & 3 & 100 & G & 100 & 67\\
+\texttt{dwt\_221} & 221 & 704 & 6 & 108 & 108 & 77 & 34 & \texttt{dwt\_1005} & 1005 & 3,808 & 13 & 502 & G & 502 & 437\\
+\texttt{dwt\_234} & 234 & 300 & 5 & 48 & 48 & 20 & 19 & \texttt{dwt\_1007} & 1007 & 3,784 & 5 & 136 & G & 136 & 129\\
+\texttt{dwt\_245} & 245 & 608 & 6 & 115 & 115 & 57 & 26 & \texttt{bcsstk08} & 1074 & 5,943 & 169 & 531 & G & -- & 506\\
+\texttt{dwt\_307} & 307 & 1,108 & 4 & 63 & G & 63 & 36 & \texttt{sherman2} & 1080 & 14,630 & 21 & 221 & G & -- & 221\\
+\texttt{dwt\_310} & 310 & 1,069 & 5 & 28 & G & 28 & 12 & \texttt{bcsstk09} & 1083 & 8,677 & 11 & 62 & G & 62 & 62\\
+\texttt{dwt\_346} & 346 & 1,440 & 9 & 120 & G & 119 & 39 & \texttt{bcsstk10} & 1086 & 10,492 & 13 & 37 & G & 37 & 37\\
+\texttt{dwt\_361} & 361 & 1,296 & 4 & 50 & G & 50 & 14 & \texttt{bcsstm10} & 1086 & 10,503 & 13 & 37 & G & 37 & 37\\
+\texttt{dwt\_419} & 419 & 1,572 & 6 & 209 & G & 200 & 71 & \texttt{sherman4} & 1104 & 1,341 & 3 & 368 & G & 363 & 297\\
+\texttt{bcsstm07} & 420 & 3,416 & 13 & 47 & G & 47 & 47 & \texttt{pores\_2} & 1224 & 5,822 & 15 & 471 & G & 471 & 471\\
+\texttt{bcsstk06} & 420 & 3,720 & 14 & 47 & G & 47 & 47 & \texttt{dwt\_1242} & 1242 & 4,592 & 6 & 620 & G & 620 & 578\\
+\texttt{bcsstk07}\textsuperscript{*} & 420 & 3,720 & 14 & 47 & G & 47 & 47 & \texttt{bcsstm12} & 1473 & 9,093 & 11 & 649 & G & -- & 647\\
+\texttt{dwt\_492} & 492 & 1,332 & 5 & 246 & G & 221 & 67 & \texttt{bcsstk11} & 1473 & 16,384 & 16 & 650 & G & -- & 650\\
+\texttt{dwt\_503} & 503 & 2,762 & 12 & 233 & G & 231 & 120 & \texttt{bcsstk12}\textsuperscript{*} & 1473 & 16,384 & 16 & 650 & G & -- & 650\\
+\texttt{dwt\_512} & 512 & 1,495 & 7 & 73 & G & 73 & 29 & \texttt{bcsstm13} & 2003 & 9,970 & 35 & 522 & G & -- & 519\\
+\texttt{pores\_3} & 532 & 1,850 & 5 & 77 & G & 77 & 70 & \texttt{bcsstk13} & 2003 & 40,940 & 47 & 1001 & G & -- & 1001\\
+\texttt{dwt\_592} & 592 & 2,256 & 7 & 259 & G & 255 & 200 & \texttt{dwt\_2680} & 2680 & 11,173 & 9 & 1340 & G & -- & 1340\\
+\texttt{dwt\_607} & 607 & 2,262 & 7 & 147 & G & 147 & 94 & \texttt{sherman5} & 3312 & 11,025 & 10 & 1106 & G & -- & 1106\\
+\texttt{dwt\_758} & 758 & 2,618 & 5 & 200 & G & 200 & 199 & \texttt{sherman3} & 5005 & 7,514 & 3 & 385 & G & -- & 385\\
 \hline\end{tabular}\end{table}

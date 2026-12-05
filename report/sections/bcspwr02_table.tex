@@ -1,7 +1,8 @@
-\begin{table}[htbp]\centering\small
-\caption{BCSPWR02 ($n=49$, $m=59$), 300 seconds per encoding. Variables, clauses at $K=23$ and $K=7$, cumulative build time across all calls, decision count, final bounds, and termination reason.}
-\label{tab:larger}\begin{tabular}{lrrrrrrc}\hline
+\begin{table}[pos=htbp]\centering\scriptsize
+\caption{BCSPWR02 ($n=49$, $m=59$), 300 seconds per encoding. Clauses are those of the first formula ($K=23$) and of $K=7$; build time is cumulative over all formulas; Calls counts decisions with positive solver time. Sources: Pairwise, \texttt{bcspwr02\_final.jsonl} (\texttt{26c9d79}); Order $O(mn)$+PW AMO, \texttt{order\_fixed\_300s\_rerun.jsonl}; Order $O(mn)$+Sinz AMO, \texttt{order\_sinz\_300s\_rerun.jsonl} (\texttt{2a8c2e4}).}
+\label{tab:larger}\setlength{\tabcolsep}{3.5pt}\begin{tabular}{lrrrrrrc}\hline
 Encoding & Vars & Clauses ($K{=}23$) & Clauses ($K{=}7$) & Build (s) & Calls & [LB, UB] & Reason\\\hline
 Pairwise & 2,401 & 121,079 & 213,591 & 2.873 & 18 & [3, 7] & timeout\\
-Order ($O(mn)$) & 2,352 & 62,877 & 64,765 & 0.744 & 18 & [3, 7] & timeout\\
+Order, $O(mn)$+PW AMO & 2,352 & 62,877 & 64,765 & 0.744 & 18 & [3, 7] & timeout\\
+Order, $O(mn)$+Sinz AMO & 6,958 & 14,514 & 16,402 & 0.307 & 18 & [3, 7] & timeout\\
 \hline\end{tabular}\end{table}

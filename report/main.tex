@@ -3,6 +3,11 @@
 \usepackage{amsmath,amssymb,amsthm}
 \newtheorem{cbmptheorem}{Theorem}
 \usepackage{graphicx}
+\setlength{\textfloatsep}{6pt plus 2pt minus 1pt}
+\setlength{\intextsep}{6pt plus 2pt minus 1pt}
+\setlength{\floatsep}{6pt plus 2pt minus 1pt}
+\addtolength{\textheight}{24pt}
+\addtolength{\topmargin}{-12pt}
 \usepackage{iftex}
 \ifPDFTeX
   \usepackage[T5]{fontenc}
@@ -13,6 +18,10 @@
 \fi
 \graphicspath{{figures/}{../results/figures/}{../results/summary/}}
 \renewcommand{\printorcid}{}
+% Render section, subsection, and subsubsection headings (including numbers and unnumbered headings) in bold.
+\renewcommand\sectionfont{\rmfamily\fontsize{12pt}{14pt}\bfseries\selectfont}
+\renewcommand\ssectionfont{\rmfamily\fontsize{11pt}{13pt}\bfseries\selectfont}
+\renewcommand\sssectionfont{\rmfamily\fontsize{10.5pt}{12pt}\bfseries\selectfont}
 \begin{document}
 \shorttitle{Exact methods for cyclic bandwidth}
 \shortauthors{CBMP project team 2}
@@ -22,32 +31,36 @@
   {
     \group_begin: \stmAuthorSetup{type=authors}
     \centering \small \bfseries
-    \seq_use:cn { g_stm_au\int_use:N\g_stm_augr_int _seq } { \qquad }
+    \seq_use:cn { g_stm_au\int_use:N\g_stm_augr_int _seq } { \quad }
     \par \smallskip
     \normalfont \footnotesize \( \bigstar \)~Team~leader \par
     \group_end:
   }
 \ExplSyntaxOff
-\title[mode=title,align=\centering,weight=\bfseries]{SAT Encodings for Cyclic Bandwidth Minimization Problem}
+\title[mode=title,align=\centering,weight=\bfseries]{\textbf{SAT Encodings for Cyclic Bandwidth Minimization Problem}}
 \author{\mbox{Nguyen Minh Hung\texorpdfstring{\textsuperscript{\(\bigstar\)}}{}}~\mbox{(24021496)}}
 \author{\mbox{Nguyen Minh Duc}~\mbox{(24021416)}}
 \author{\mbox{Ninh Ngoc Hung}~\mbox{(24021504)}}
 \begin{abstract}
 We compare pairwise and order SAT encodings for the Cyclic Bandwidth
-Minimization Problem (CBMP) alongside four exact optimization baselines
-(OR-Tools CP-SAT, IBM CP Optimizer, IBM CPLEX MIP, and Gurobi MIP) on
-60 verified Harwell--Boeing graphs ($9 \le n \le 5{,}005$). Reformulating
-the order encoding's cyclic-distance constraints from pointwise pair
-exclusion ($O(mn^2)$ clauses) to threshold-interval constraints reduces the
-edge-clause complexity to $2m(n-K-1)=O(mn)$. On BCSSTK01 ($n=48$, $m=176$)
-under a 300-second budget, the revised order encoding reduces total clauses
-at $K=12$ by $77.3\%$ relative to pairwise ($68{,}672$ vs.\ $302{,}640$),
-cuts cumulative build time from $5.746$~s to $0.683$~s, and reaches the
-optimal bandwidth $12$. Across all 60 Harwell--Boeing graphs under a uniform
-30-second budget, order SAT passes the one-million-clause guard on all 12
-graphs with $n\le 112$ and certifies 5 optima (versus 3 for pairwise SAT),
-while IBM CP Optimizer produces validated layouts on all 60 graphs up to
-$n=5{,}005$ and OR-Tools CP-SAT solves 50 graphs up to $n=1{,}242$.
+Minimization Problem (CBMP) alongside four exact baselines (OR-Tools CP-SAT,
+IBM CP Optimizer, IBM CPLEX MIP, and Gurobi MIP) on 60 verified
+Harwell--Boeing matrices (58 distinct graphs, $9 \le n \le 5{,}005$).
+Combining threshold-interval cyclic-distance clauses ($2m(n-K-1)=O(mn)$) with
+Channeled Sequential Counter at-most-one constraints ($5n^2-9n$ permutation
+clauses, $3n^2-5n$ variables) reduces the order SAT formula size from
+$O(n^3+mn^2)$ to $O(n^2+mn)$. On BCSSTK01 ($n=48$, $m=176$) under a
+300-second budget, this encoding cuts total clauses at $K=12$ by $92.3\%$
+relative to pairwise ($23{,}408$ vs.\ $302{,}640$), lowers cumulative build
+time from $3.390$~s to $0.328$~s, and reaches the optimal bandwidth $12$.
+Across the 58 distinct graphs under a uniform 30-second budget, order SAT
+clears the one-million-clause guard on 21 graphs up to $n=245$, certifying 3
+nontrivial optima (plus 2 trivial closures) and improving over the identity
+permutation on 9 graphs (vs.\ 2 nontrivial optima and 8 improvements for
+pairwise SAT). Gurobi MIP improves over identity on 7 graphs versus 3 for
+CPLEX MIP (0 nontrivial optima each). On larger graphs, CP-SAT improves on
+24 distinct graphs (3 nontrivial optima) and IBM CP Optimizer improves on 44
+distinct graphs (4 nontrivial optima, up to $n=2{,}003$).
 \end{abstract}
 \begin{keywords}
 Cyclic bandwidth \sep SAT encoding \sep graph labeling \sep constraint programming
@@ -60,151 +73,79 @@ Cyclic bandwidth \sep SAT encoding \sep graph labeling \sep constraint programmi
 \input{sections/order}
 \input{sections/baselines}
 \input{sections/experiments}
-\begin{table}[t]
-\centering
-\small
-\caption{Day-8 pilot, 60 seconds per run. The Gurobi column uses academic-license reruns. The two smaller CPLEX entries use Studio 22.2 reruns. Table~\ref{tab:six-method-rerun} reports the separate 300-second results.}
-\label{tab:day8-pilot}
-\begin{tabular}{lccccc}
-\hline
-Instance & Pairwise & Order & CP-SAT & CPLEX MIP & Gurobi MIP \\
-\hline
-JGL009 & OPT & OPT & OPT & OPT & OPT \\
-BCSSTK01 & F/TO & F/TO & OPT & F/TO & F/TO \\
-BP 400 & Guard & Guard & F/TO & Guard & Guard \\
-\hline
-\end{tabular}
-\end{table}
-\input{sections/ninh_hung_results}
-
-\input{sections/six_method_table}
-\subsection{Two additional matrices and a path with a known optimum}
-We selected IBM32 ($n=32$, $m=90$, $\Delta=11$) and BCSPWR01
-($n=39$, $m=46$, $\Delta=5$) from the candidate list before comparing
-outcomes. Both have verified NIST input files, identity bandwidth above
-the degree bound (15 versus 6 and 17 versus 3), and conservative estimates
-below one million clauses for both encodings. We ran six methods sequentially
-on the same normalized inputs with a 10-second target per run, one thread
-and seed zero where supported. Both SAT histories contain solver decisions
-on both graphs. Table~\ref{tab:supplement} incorporates the IBM CP Optimizer
-engine-path retries, two IBM CPLEX MIP Studio reruns, and three Gurobi academic-license reruns at the same
-10-second budget.
-
-\begin{samepage}
-Gurobi also proved bandwidth 1 on both smoke graphs, \texttt{path5} and \texttt{cycle6}, at both 10 and 30 seconds per graph.
-For the correctness check, the seven edges join consecutive vertices of
-the sequence $(0,4,1,5,2,6,3,7)$. The identity bandwidth is 4. Placing
-the vertices in sequence gives bandwidth 1, the smallest possible value
-for a graph with an edge. Both MIP models have 65 variables and 464 rows;
-all six methods returned independently validated permutations of bandwidth 1.
-\end{samepage}
-\input{sections/supplement_table}
-
-\paragraph{CPLEX Studio reruns.}
-With the installed CPLEX Studio 22.2 runtime, IBM CPLEX MIP found
-bandwidth 14 on IBM32 and 13 on BCSPWR01 before the 10-second timeout.
-The corresponding reported lower bounds were 6 and 3. On BCSPWR01,
-Gurobi MIP reached 6 and the two SAT encodings and both CP solvers
-proved 4.
-\subsection{A larger matrix under the main SAT budget}
-We selected the smallest candidate above 48 vertices whose identity
-bandwidth exceeds the degree bound and whose two estimated clause counts
-fit the existing guard. The NIST BCSPWR02 matrix yields 49 vertices,
-59 undirected edges and maximum degree 6. The identity layout has
-bandwidth 24, so the first threshold is 23 and the initial lower bound
-is 3. Pairwise improved the upper bound to 7 and order to 7. Both retained the degree lower bound at timeout. The encodings ran sequentially for up to 300 seconds each using
-the main SAT settings. Table~\ref{tab:larger} reports the two SAT runs. With the same 300-second budget, Gurobi returned a validated layout of bandwidth 7 and a lower bound of 3 at timeout.
-\input{sections/bcspwr02_table}
-
-\subsection{Full 60-graph Harwell--Boeing benchmark}
-\label{sec:hb60}
-To overcome the small sample size of the initial three-graph pilot, we
-assembled a unified, checksum-verified manifest of 60 non-edgeless
-Harwell--Boeing graphs (\path{data/harwell_boeing_60_manifest.csv}) by
-combining the 55 valid matrices extracted from the staged NIST archives
-(\texttt{bcsstruc1}, \texttt{dwt}, \texttt{pores}, and \texttt{sherman}; 9
-diagonal-only matrices with $m=0$ are excluded) with the 5 additional
-matrices from the earlier manifests (\texttt{jgl009}, \texttt{ibm32},
-\texttt{bcspwr01}, \texttt{bcspwr02}, and \texttt{bp\_\_\_400}). All six
-methods were executed sequentially on all 60 graphs ($360$ planned runs)
-under a uniform 30-second end-to-end budget, one thread, seed zero, and the
-same one-million-clause/constraint preflight size guard.
-
-Table~\ref{tab:hb60-summary} summarizes outcomes across all 60 graphs,
-Figure~\ref{fig:hb60-scalability} visualizes outcome coverage and incumbent
-scaling, Table~\ref{tab:hb60-small} details all 12 graphs with $n\le 112$,
-and Table~\ref{tab:hb60-large} summarizes the 48 larger graphs
-($132\le n\le 5{,}005$), with complete per-instance CP results listed in
-Table~\ref{tab:hb60-appendix}.
-
-\input{sections/hb60_summary_table}
-\begin{figure}[htbp]\centering
-\includegraphics[width=\linewidth]{hb60_scalability}
-\caption{Uniform 30-second six-method benchmark across all 60 verified
-Harwell--Boeing graphs ($9\le n\le 5{,}005$). (a)~Outcome breakdown by
-method; (b)~validated incumbent bandwidth versus graph order $n$ on log--log
-axes for Order SAT ($O(mn)$), OR-Tools CP-SAT, and IBM CP Optimizer.}
-\label{fig:hb60-scalability}\end{figure}
-\input{sections/hb60_small_table}
-\input{sections/hb60_large_table}
-
 \input{sections/discussion}
 \input{sections/conclusion}
 
-\appendix
-\section{Complete results on the 48 larger Harwell--Boeing graphs}
-\input{sections/hb60_appendix_table}
-
 \section*{Author contributions}
 
-\textbf{Nguyen Minh Hung (34\%)} led the project, developed the pairwise SAT
-encoding and the shared SAT search procedure, and worked on the OR-Tools
-CP-SAT baseline. He compared the formula sizes and construction times of
-the two SAT encodings, wrote the discussion, and integrated the report.
+\textbf{Nguyen Minh Hung (40\%)} led the project, developed the pairwise SAT
+encoding and the shared SAT search procedure, and enhanced the OR-Tools CP-SAT
+baseline with identity warm-start hinting and upper bounding. He redesigned
+and optimized the order SAT encoding to $O(n^2+mn)$ clauses (replacing
+$O(mn^2)$ pointwise edge exclusion with $O(mn)$ threshold-interval constraints
+and replacing $O(n^3)$ pairwise all-different clauses with Channeled
+Sequential Counter AMO), updating the complexity analysis and proof. He also
+assembled and executed the 60-matrix (58 distinct-graph) Harwell--Boeing
+benchmark, upgraded the runner (hard process-tree timeout, uniform
+trivial-bound closure before guards, and academic-license preflight probes
+for Gurobi, CPLEX MIP, and CP Optimizer), built the automated report-generation
+and data-audit pipeline, analyzed scalability, and integrated the final paper.
 
-\textbf{Nguyen Minh Duc (33\%)} developed the order SAT encoding and its
-decoder, wrote the correctness proof, and implemented the IBM CP Optimizer
-baseline. He analyzed SAT and UNSAT outcomes across bandwidth thresholds
-and compared rebuilding the solver at each threshold with incremental SAT
-solving.
+\textbf{Nguyen Minh Duc (30\%)} developed the initial order SAT encoding,
+threshold decoder, and incremental SAT ablation, wrote the initial correctness
+proof, and implemented the IBM CP Optimizer baseline. He analyzed SAT and
+UNSAT outcomes across bandwidth thresholds and compared rebuilding the solver
+at each threshold with incremental SAT solving.
 
-\textbf{Ninh Ngoc Hung (33\%)} developed the shared mixed-integer programming
+\textbf{Ninh Ngoc Hung (30\%)} developed the shared mixed-integer programming
 model and its IBM CPLEX MIP and Gurobi implementations. He prepared the
-Harwell--Boeing graphs, developed the independent solution validator and
-small-graph exhaustive checks, and built the benchmark runner. He also
-integrated CP-SAT into the runner, produced benchmark tables and plots,
-and analyzed model size and scalability.
+initial Harwell--Boeing graph normalization, developed the independent
+solution validator and small-graph exhaustive checks, and built the initial
+benchmark runner and baseline model-size analysis.
 
 \section*{Data availability}
-The unified 60-graph Harwell--Boeing manifest is \path{data/harwell_boeing_60_manifest.csv} (combining \path{data/harwell_boeing_manifest.csv} with the earlier manifests), with the uniform 30-second six-method log in \path{results/raw/harwell_boeing_60_six_methods_30s.jsonl} (config \path{configs/harwell_boeing_60_six_methods_30s.json}) and the 300-second revised $O(mn)$ order SAT reruns on BCSSTK01 and BCSPWR02 in \path{results/raw/order_fixed_300s_rerun.jsonl} (config \path{configs/order_fixed_300s_rerun.json}). Running \texttt{python scripts/generate\_hb60\_report.py} regenerates all 60-graph tables, audit CSVs (\path{results/summary/hb60_audit/}), and \texttt{cnsplots} figures.
+Code, manifests, and raw JSONL logs are archived at \url{https://github.com/NguyenHung2604/BTL-2/}.
+The benchmark uses \path{data/harwell_boeing_60_manifest.csv} (60 matrices, 58 distinct graphs),
+the uniform 30-second six-method log \path{results/raw/harwell_boeing_60_six_methods_30s_v3.jsonl}
+(combining Sinz-AMO Order SAT in \path{harwell_boeing_60_sat_order_sinz_30s.jsonl} with the five unchanged methods in v2),
+and the focused 300-second and 60-second logs listed in Table~\ref{tab:provenance}.
+Running \texttt{python} \path{scripts/generate_hb60_report.py} regenerates all tables and figures,
+and \texttt{python} \path{scripts/audit_hb60_v3.py} verifies all 360 records against the reported tables.
 
-The repository linked below also preserves the original and supplemental data
-manifests (\path{data/manifest.csv} and \path{data/manifest_supplement.csv}).
-The five-method pilot and benchmark are \path{results/pilot_day8.jsonl} and
-\path{results/benchmark_day8.jsonl}. Under \path{results/raw/}, the day-6
-two-method pilot is \path{day6_pairwise_cpsat.jsonl}, the independent order/CP
-pilot is \path{order_cp_pilot.jsonl}, and the memory-limited six-method pilot
-is \path{six_method_benchmark_day8_pilot.jsonl}. The original main batch comprises the
-18 records at commit \texttt{9df7be6} in \path{six_method_benchmark.jsonl}.
-The same file also contains a later environment run at \texttt{ba35219}
-with dependency errors. The supplement uses \path{supplement_26c9d79.jsonl}
-and \path{supplement_cp_retry.jsonl}; the retry includes the local engine-path
-fix. The separate BCSPWR02 log is \path{results/raw/bcspwr02_final.jsonl}, with settings in \path{configs/bcspwr02_final.json}. The 300-second CPLEX Studio results are in \path{results/raw/cplex_studio_main.jsonl}. The 10-second IBM32 run is in \path{results/raw/cplex_studio_supplement.jsonl}; the BCSPWR01 run is in \path{results/raw/cplex_studio_check_20261125_104852.jsonl}. The Gurobi configurations in \path{configs/} and logs in
-\path{results/raw/} share the filename stems
-\path{gurobi_smoke10_academic}, \path{gurobi_smoke30_academic}, \path{gurobi_supplement10_academic},
-\path{gurobi_pilot60_full_academic}, \path{gurobi_pilot60_cap_academic},
-\path{gurobi_main300_academic}, and \path{gurobi_bcspwr02_300_academic}.
-The capped pilot uses the runner option \texttt{--windows-job-memory-mib 1024}.
-The ablation log is \path{week8_ablation.jsonl}.
-From the repository root, install the plotting extra with
-\mbox{\texttt{python -m pip install ".[plots]"}} and run
-\begin{verbatim}
-python scripts/report_evidence.py
-\end{verbatim}
-The script uses cnsplots to reconstruct the matched-threshold figure,
-table and run ledger in \path{results/summary/report_audit/}. Blank native-status and native-bound fields denote unrecorded telemetry.
+\appendix
+\section{Complete results on the 48 larger Harwell--Boeing graphs}
+Table~\ref{tab:hb60-appendix} reports per-matrix 30-second results for Order
+SAT (Sinz AMO), CP-SAT, and IBM CP Optimizer on all 48 Harwell--Boeing
+matrices with $n\ge 132$ (46 distinct graphs plus two exact checksum
+duplicates).
+\input{sections/hb60_appendix_table}
 
+\section{Run provenance}
+\label{sec:provenance}
+Table~\ref{tab:provenance} maps every raw JSONL log cited in the paper to its
+git commit, wall-clock budget, and corresponding tables or figures.
+\begin{table}[pos=h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Provenance of every experimental log cited in the paper. All logs reside under \texttt{results/raw/} unless otherwise prefixed; commit \texttt{a9e191e}* denotes the working tree with the $O(mn)$ interval revision in \texttt{order.py} immediately prior to \texttt{afa7f95}.}
+\label{tab:provenance}
+\begin{tabular}{@{}llll@{}}
+\hline
+Log file & Commit & Budget & Used in \\
+\hline
+\texttt{harwell\_boeing\_60\_six\_methods\_30s\_v3.jsonl} & \texttt{2a8c2e4}/\texttt{afa7f95} & 30~s (+5~s grace) & Tables~\ref{tab:hb60-summary}, \ref{tab:hb60-small}, \ref{tab:hb60-large}, \ref{tab:hb60-appendix}; Fig.~\ref{fig:hb60-scalability} \\
+\texttt{six\_method\_benchmark.jsonl} & \texttt{9df7be6} & 300~s & Table~\ref{tab:k23}, Fig.~\ref{fig:thresholds} (Pairwise) \\
+\texttt{bcspwr02\_final.jsonl} & \texttt{26c9d79} & 300~s & Table~\ref{tab:larger} (Pairwise) \\
+\texttt{order\_fixed\_300s\_rerun.jsonl} & \texttt{a9e191e}* & 300~s & Tables~\ref{tab:k23}, \ref{tab:larger}; Fig.~\ref{fig:thresholds} ($O(mn)$+PW AMO Order) \\
+\texttt{order\_sinz\_300s\_rerun.jsonl} & \texttt{2a8c2e4} & 300~s & Tables~\ref{tab:k23}, \ref{tab:larger}; Fig.~\ref{fig:thresholds} ($O(mn)$+Sinz AMO Order) \\
+\texttt{results/pilot\_day8.jsonl} & \texttt{e298f09} & 60~s & Sec.~\ref{sec:focused}, \ref{sec:discussion} (CP-SAT certificate 12 on BCSSTK01) \\
+\hline
+\end{tabular}
+\end{table}
+
+\renewcommand{\bibfont}{\footnotesize}
+\setlength{\bibsep}{0pt plus 0.5pt}
 \bibliographystyle{cas-model2-names}
 \bibliography{references}
-\par\medskip\noindent Project repository: \url{https://github.com/NguyenHung2604/BTL-2/}
 \end{document}

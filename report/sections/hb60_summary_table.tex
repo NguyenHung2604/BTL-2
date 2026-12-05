@@ -1,11 +1,11 @@
-\begin{table}[htbp]\centering\small
-\caption{Outcome summary across all 60 verified Harwell--Boeing graphs ($9 \le n \le 5{,}005$) under a uniform 30-second budget (one thread, seed 0). Guard denotes preflight size-limit rejection; License denotes solver license limits.}
-\label{tab:hb60-summary}\begin{tabular}{lrrrrrrr}\hline
-Method & OPT & FEAS & No sol. & Guard & License & Max $n$ (OPT) & Max $n$ (Feas.)\\\hline
-Pairwise SAT & 3 & 6 & 0 & 51 & 0 & 66 & 72\\
-Order SAT & 5 & 7 & 0 & 48 & 0 & 66 & 112\\
-CP-SAT & 5 & 45 & 10 & 0 & 0 & 66 & 1242\\
-CP Optimizer & 5 & 55 & 0 & 0 & 0 & 112 & 5005\\
-CPLEX MIP & 1 & 8 & 0 & 51 & 0 & 9 & 72\\
-Gurobi MIP & 0 & 0 & 0 & 51 & 9 & -- & --\\
+\begin{table}[pos=htbp]\centering\scriptsize
+\caption{Outcome summary on the 58 distinct Harwell--Boeing graphs (60 staged matrices; \texttt{bcsstk07}$\equiv$\texttt{bcsstk06} and \texttt{bcsstk12}$\equiv$\texttt{bcsstk11} are excluded from distinct counts) under the uniform 30-second budget (v3: Order SAT with Sinz AMO at commit \texttt{2a8c2e4}; other five methods at commit \texttt{afa7f95}; one thread, seed 0). \emph{OPT (solver)} counts optimality certified by the solver; \emph{OPT (triv.)} counts trivial bound closures ($\lceil\Delta/2\rceil = B_{\text{id}}$ or $\lfloor n/2\rfloor$) checked uniformly before size guards; \emph{Impr.} counts graphs strictly improving over the identity permutation. On unsolved graphs, the lower bound equals the degree bound $\lceil\Delta(G)/2\rceil$ everywhere except CP Optimizer on \texttt{dwt\_59} (4 vs.\ 3) and \texttt{dwt\_72} (3 vs.\ 2).}
+\label{tab:hb60-summary}\setlength{\tabcolsep}{4pt}\begin{tabular}{lrrrrrrrr}\hline
+Method & OPT (solver) & OPT (triv.) & FEAS & No sol. & Guard & Impr. & Max $n$ (OPT\textsubscript{s}) & Max $n$ (Impr.)\\\hline
+Pairwise SAT & 2 & 2 & 6 & 0 & 48 & 8 & 66 & 72\\
+Order SAT & 3 & 2 & 16 & 0 & 37 & 9 & 66 & 87\\
+CP-SAT & 3 & 2 & 43 & 10 & 0 & 24 & 66 & 1104\\
+CP Optimizer & 4 & 2 & 52 & 0 & 0 & 44 & 112 & 2003\\
+CPLEX MIP & 0 & 2 & 8 & 0 & 48 & 3 & -- & 49\\
+Gurobi MIP & 0 & 2 & 8 & 0 & 48 & 7 & -- & 66\\
 \hline\end{tabular}\end{table}

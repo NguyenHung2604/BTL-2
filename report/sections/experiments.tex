@@ -1,100 +1,168 @@
 \section{Experiments}
 \label{sec:experiments}
 
-\subsection{Benchmark graphs and preprocessing}
-The selected benchmark graphs are drawn from the Harwell--Boeing collection.
-The raw matrix files and normalized graph files are stored separately. Each
-entry in the versioned manifest records the source page, raw-file path, graph
-path, matrix type, number of vertices, number of normalized undirected edges,
-maximum degree, number of isolated vertices, and SHA-256 checksums for both
-raw and normalized data. A further checksum is computed from the canonical
-sequence consisting of $n$ and the sorted edge list.
+\subsection{Benchmark graphs}
+\label{sec:graphs}
+All graphs come from the Harwell--Boeing collection hosted by NIST. The raw
+matrix files and the normalized graph files are stored separately. Each entry
+of the versioned manifest records the source page, raw-file path, graph path,
+matrix type, number of vertices, number of normalized undirected edges, maximum
+degree, number of isolated vertices, and SHA-256 checksums of the raw and
+normalized data.
 
 For a square matrix $A$, vertices correspond to rows and columns. An undirected
 edge $\{i,j\}$ is included for $i\ne j$ if at least one of $A_{ij}$ or
 $A_{ji}$ is nonzero. Diagonal entries are discarded, duplicate and
 opposite-direction entries are merged, and isolated vertices are retained.
-Consequently, the number of nonzero matrix entries is not generally the number
-of edges in the normalized simple graph. For example, the source reports 50
-stored matrix entries for JGL009~\cite{NISTJGL009}, whereas the normalized graph used here has 32 unique
-undirected edges. We therefore do not copy the paper's matrix-entry counts into
-the normalized manifest.
+The number of nonzero matrix entries is therefore not the number of edges of
+the simple graph: the source reports 50 stored entries for
+JGL009~\cite{NISTJGL009}, whereas the normalized graph has 32 undirected edges.
+JGL009 and BCSSTK01 also appear in Table A.2 of Ren et al.~\cite{Ren2020CBMP}.
+
+The benchmark contains 60 matrices (Table~\ref{tab:dataset}): 55 non-edgeless
+matrices from four NIST archives and 5 individually downloaded matrices
+(JGL009~\cite{NISTJGL009}, IBM32, BCSPWR01, BCSPWR02, and BP~400~\cite{NISTBP400}).
+Nine diagonal-only matrices are excluded because they have no edge after the
+diagonal is removed; for example BCSSTM01 has 48 isolated vertices and no
+edge~\cite{NISTBCSSTM01}. The orders range from $n=9$ to $n=5{,}005$ and the
+edge counts from $m=32$ to $m=40{,}940$; 8 matrices contain isolated vertices.
+Two pairs of matrices have identical normalized graphs by checksum
+(\texttt{bcsstk07}\,$\equiv$\,\texttt{bcsstk06} and
+\texttt{bcsstk12}\,$\equiv$\,\texttt{bcsstk11}, recorded in the
+\texttt{duplicate\_of} column), so the benchmark has \textbf{58 distinct
+graphs}. \texttt{bcsstk10} and \texttt{bcsstm10} ($m=10{,}492$ and
+$10{,}503$) are nearly identical but are counted as distinct. Of the 58
+distinct graphs, 12 have $n\le 112$ and 46 have $n\ge 132$.
 
 \begin{table}[t]
 \centering
-\caption{Three Harwell--Boeing graphs used in the 300-second main benchmark.}
+\small
+\caption{The 60 benchmark matrices by source. The last column counts exact
+duplicates by normalized-graph checksum.}
 \label{tab:dataset}
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrr}
 \hline
-Instance & $n$ & $m$ & $\Delta(G)$ & Isolates & Density \\
+Source & Matrices & $n$ range & $m$ range & Duplicates \\
 \hline
-JGL009 & 9 & 32 & 8 & 0 & 0.8889 \\
-BCSSTK01 & 48 & 176 & 11 & 0 & 0.1560 \\
-BP 400 & 822 & 4015 & 294 & 0 & 0.0119 \\
+BCSSTRUC1 (BCSSTK/BCSSTM) & 17 & 48--2,003 & 176--40,940 & 2 \\
+DWT & 30 & 59--2,680 & 75--11,173 & 0 \\
+PORES & 3 & 30--1,224 & 103--5,822 & 0 \\
+SHERMAN & 5 & 1,000--5,005 & 1,341--14,630 & 0 \\
+Individual (JGL009, IBM32, BCSPWR01/02, BP~400) & 5 & 9--822 & 32--4,015 & 0 \\
+\hline
+Total & 60 & 9--5,005 & 32--40,940 & 2 \\
 \hline
 \end{tabular}
 \end{table}
 
-JGL009 and BCSSTK01 also occur in Table A.2 of Ren et al.~\cite{Ren2020CBMP}
-and their source records are available from NIST~\cite{NISTJGL009,NISTBCSSTK01}.
-BP 400 is an additional Harwell--Boeing matrix from the SMTAPE set~\cite{NISTBP400}
-and is used as a larger sparse instance. BCSSTM01 is documented separately as
-an excluded case: after removing its diagonal entries, it has 48 isolated
-vertices and no edges~\cite{NISTBCSSTM01}. The two distributed forms of JGL009
-(plain and gzip-compressed) are the same matrix and are counted once. The
-repository also records the 28 names in
-Table A.2 as candidates; a candidate is included in a benchmark only
-after its raw file, normalized graph, and checksums have been verified.
+\subsection{Protocol}
+\label{sec:protocol}
+\textbf{Main benchmark (30 s).} The six methods were run sequentially on all
+60 matrices (360 runs, merged as v3: Order SAT with Sinz AMO at commit
+\texttt{2a8c2e4}; the other five methods at commit \texttt{afa7f95}) on an
+AMD Ryzen 5 5600H with 15.4~GiB of RAM, Windows 11 Home (build 26300) and
+Python 3.12.3. The solvers are Glucose3~\cite{Audemard2018} (python-sat 1.9.dev23) for both SAT
+encodings, OR-Tools 9.15.6755 CP-SAT~\cite{ORTools2024}, IBM CP Optimizer 22.2.0.0~\cite{CPLEX2024}, IBM CPLEX
+22.2.0.0~\cite{CPLEX2024} and Gurobi 13.0.3~\cite{Gurobi2024}. Every run has a 30-second wall-clock budget
+that includes model construction, one solver thread and seed zero. The runner
+hard-kills any run exceeding the budget by more than 5 seconds; across all 360
+runs in v3, zero runs were hard-killed.
 
-\subsection{Pilot protocol and observed outcomes}
-The day-8 pilot covers three verified graphs and the five methods available in the original run: pairwise SAT, order SAT, CP-SAT, CPLEX MIP, and
-Gurobi MIP. Each planned run has a 60-second end-to-end wall-clock budget,
-one thread, and seed zero. The original run log contains 15 records. Table~\ref{tab:day8-pilot}
-uses the 60-second CPLEX Studio 22.2 reruns on JGL009 and BCSSTK01
-and the 60-second Gurobi 13.0.3 rerun on all three graphs. In the table, OPT means
-optimality proven, F/TO means a validated feasible incumbent with timeout, and
-Guard means rejected by the preflight size guard before solver startup.
+\emph{Size guard.} A run is not started when its estimated model exceeds
+$10^6$ variables or clauses (SAT) or $10^6$ constraints (MIP). Such a run is
+recorded as no solution with the error type \texttt{preflight\_model\_size\_limit}
+and no runtime. It is never recorded as a timeout or as unsatisfiable.
 
-On JGL009 the identity bandwidth and the degree lower bound both equal 4. Both SAT runs stopped before CNF construction. On BCSSTK01,
-OR-Tools CP-SAT proved bandwidth 12 optimal in 46.686 s (record 8 of \path{results/pilot_day8.jsonl}). In the earlier day-6 pilot, pairwise SAT and CP-SAT each reached 12 with lower bound 6. Both SAT encodings return
-validated feasible solutions but do not prove optimality within 60 seconds.
-On BP 400, CP-SAT returns a feasible solution but does not prove optimality
-within the time limit; the pairwise and order SAT encodings are rejected by
-the preflight guard. In the historical pilot, their estimated clause counts
-were approximately 3.27 billion and 2.99 billion under the $mn^2$ edge-clause
-estimate; with the revised $O(mn)$ order encoding, the BP~400 upper estimate
-drops to approximately 284 million clauses (dominated by $n\binom{n}{2}$
-all-different clauses), which still exceeds the one-million-clause guard.
-Solver time for a guarded run is N/A.
+\emph{Trivial bound closure.} Before the size guard, for every method, the
+runner checks whether $\lceil\Delta/2\rceil$ equals the identity bandwidth
+$B_{\mathrm{id}}$ or $\lfloor n/2\rfloor$. In that case the identity layout is
+optimal and the run is recorded as \texttt{OPTIMAL} with
+\texttt{trivial\_bound\_closure} set. This happens for \texttt{jgl009} and
+\texttt{bcsstk02} and is reported separately from optima proved by a solver.
 
-The new 60-second CPLEX Studio reruns proved bandwidth 4 optimal on
-JGL009 and returned a validated feasible layout of bandwidth 24 on
-BCSSTK01, with lower bound 6 and timeout. Thus the latter entry has
-bounds $[6,24]$ and carries no optimality proof. The Gurobi academic-license rerun proved bandwidth 4 optimal
-on JGL009. On BCSSTK01 it returned bounds $[6,17]$ at timeout. BP~400 exceeded
-the runner's size guard before either MIP solver started. Both MIP solvers
-also returned validated layouts on the smaller graphs under the separate
-300-second protocol (Table~\ref{tab:six-method-rerun}).
+\emph{Solver settings.} The identity bandwidth is the first upper bound of
+both SAT searches. CP-SAT receives the identity bandwidth as the upper bound of
+its objective and the identity layout as a solution hint. The CP Optimizer
+adapter bounds its objective in the same way and keeps the identity as a
+fallback incumbent, so a CP Optimizer result equal to the identity can be that
+fallback. By contrast, the shared MIP formulation bounds $K\le\lfloor n/2\rfloor$
+without enforcing $K\le B_{\mathrm{id}}$ or supplying an identity warm start,
+so a MIP run that times out early can occasionally return an incumbent larger
+than $B_{\mathrm{id}}$ (e.g., CPLEX MIP on \texttt{dwt\_59}: $29$ vs.\ $25$;
+Gurobi MIP on \texttt{dwt\_72}: $15$ vs.\ $12$). Gurobi ran under an academic license (LicenseID 2874474), and the
+runner aborts the whole batch if the Gurobi environment is size-limited. For
+the main batch the absence of license errors and the successful solution of
+models above the Community Edition limit (1000 variables or constraints) are
+the evidence for the full CPLEX and CP Optimizer licenses. A later commit
+(\texttt{e40e1b6}) added explicit license probes and the same abort for CPLEX
+and CP Optimizer, without changing any solver logic.
 
-The five-method pilot excludes IBM CP Optimizer. The separate six-method
-60-second pilot applies a 1 GiB Windows job memory cap. Gurobi exhausted the memory allowance on BCSSTK01 before returning a layout. The independent
-order/CP pilot is identified in the Order Encoding section.
+\emph{Validation and bounds.} Every reported layout passes the independent
+validator, which checks that the labels form a permutation and recomputes the
+maximum cyclic edge distance. A result is \texttt{OPTIMAL} only if a solver
+proved it or if the trivial closure applies. A timeout or an interrupted
+decision is never treated as unsatisfiable.
 
-\subsection{Main benchmark protocol}
-The six-method rerun used an AMD Ryzen 5 5600H with 15.4 GiB of
-OS-visible RAM, Windows 11 Home (build 26300), and Python 3.12.3.
-Each instance--method pair had a 300-second target including model construction,
-one requested solver thread, and seed zero where supported. Cleanup and
-native solver return can add elapsed time beyond the target. The six-method
-60-second pilot limited total Windows job committed memory to 1024 MiB
-for the runner and its children. The 300-second run used model-size guards
-without that memory cap. Some runs overlapped other local work; elapsed
-times here describe these runs and are unsuitable for a speed ranking.
+\textbf{Focused SAT runs (300 s).} BCSSTK01 and BCSPWR02 were also run with
+the SAT encodings under a 300-second budget, one thread and seed zero, on the
+same machine. The sources and commits of each number are listed in
+Table~\ref{tab:provenance}. These runs overlapped other work on the
+workstation, so their times are not a speed ranking.
 
-The benchmark runner stores one JSON object per run in JSONL format and
-supports resuming completed runs. It preserves failures and distinguishes
-solver status (optimal, feasible, or no solution) from termination reason
-(completed, timeout, out-of-memory, license error, or other error). Every
-reported incumbent is independently validated. The five-method, 60-second pilot and the six-method, 300-second run are
-separate experiments. The pilot outcomes are reported above; the six-method
-batch is summarized in the section on MIP and six-method results.
+\subsection{Results on the 58 distinct graphs}
+\label{sec:hb60}
+Table~\ref{tab:hb60-summary} summarizes the outcome of each method over the 58
+distinct graphs. Figure~\ref{fig:hb60-scalability} shows the outcome breakdown
+and the ratio of each incumbent to the identity bandwidth.
+Table~\ref{tab:hb60-small} lists the 12 graphs with $n\le 112$, and
+Table~\ref{tab:hb60-large} summarizes the 46 distinct larger graphs
+($132\le n\le 5{,}005$). With Sinz AMO ($O(n^2+mn)$ clauses), Order SAT clears
+the one-million-clause guard on 21 distinct graphs up to $n=245$ (the 12 small
+graphs plus 9 Medium graphs in $132\le n\le 245$), whereas Pairwise SAT and
+both MIP baselines are guarded for all $n\ge 132$. Table~\ref{tab:hb60-appendix}
+gives complete per-matrix results for Order SAT, CP-SAT, and CP Optimizer on
+all 48 larger matrices.
+
+\input{sections/hb60_summary_table}
+\begin{figure}[pos=htbp]\centering
+\includegraphics[width=0.94\linewidth]{hb60_scalability}
+\caption{Uniform 30-second six-method benchmark (v3) on the 58 distinct
+Harwell--Boeing graphs ($9\le n\le 5{,}005$). (a)~Outcome breakdown, with
+solver-certified optima separated from trivial bound closures; (b)~ratio of
+the incumbent to the identity bandwidth against the graph order $n$ for Order
+SAT ($O(n^2+mn)$, Sinz AMO), OR-Tools CP-SAT, and IBM CP Optimizer. The dashed
+line at $1.0$ is the identity bandwidth.}
+\label{fig:hb60-scalability}\end{figure}
+\input{sections/hb60_small_table}
+\input{sections/hb60_large_table}
+
+\subsection{Focused SAT comparison at 300 seconds}
+\label{sec:focused}
+Table~\ref{tab:k23} compares the three SAT formulations on BCSSTK01 ($n=48$,
+$m=176$, identity bandwidth 24, $\Delta=11$) and Figure~\ref{fig:thresholds}
+shows the input clauses of every formula built. Pairwise built 13 formulas
+($K=23$ down to $11$) and found bandwidth 12; Order with $O(mn)$ edges and
+pairwise AMO built 13 formulas and found 12; and Order with $O(mn)$ edges and
+Sinz AMO built 13 formulas (totaling $281{,}424$ clauses in $0.328$~s) and
+found bandwidth 12. At $K=12$, Sinz AMO reduces total clauses to $23{,}408$
+($92.3\%$ fewer than Pairwise and $65.9\%$ fewer than pairwise-AMO Order). In
+each run reaching 12, the call at $K=11$ timed out as \texttt{UNKNOWN};
+optimality of 12 was independently certified by CP-SAT in $46.7$~s in a
+separate 60-second run (Table~\ref{tab:provenance}).
+
+\input{sections/k23_table}
+\begin{figure}[pos=htbp]\centering
+\includegraphics[width=0.74\linewidth]{bcsstk01_thresholds}
+\caption{Input clauses of each newly built BCSSTK01 formula under the
+300-second budget across the three SAT formulations: Pairwise
+($O(n^3+mn^2)$), interval Order with pairwise AMO ($O(n^3+mn)$), and interval
+Order with Sinz AMO ($O(n^2+mn)$), all over $K=23\ldots 11$.}
+\label{fig:thresholds}\end{figure}
+
+On BCSPWR02 ($n=49$, $m=59$, $\Delta=6$, identity bandwidth 24), all three
+encodings reached bandwidth 7 with lower bound 3, and $K=6$ ended as
+\texttt{UNKNOWN} (Table~\ref{tab:larger}). At $K=7$, clause counts drop from
+$213{,}591$ (Pairwise) to $64{,}765$ (interval Order with pairwise AMO) and
+$16{,}402$ (interval Order with Sinz AMO, cumulative build time $0.307$~s).
+
+\input{sections/bcspwr02_table}

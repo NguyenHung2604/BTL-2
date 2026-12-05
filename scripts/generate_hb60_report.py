@@ -1,5 +1,5 @@
-"""Generate audited tables and cnsplots figures for the 60-graph Harwell-Boeing study
-and the fixed O(mn) Order SAT encoding."""
+"""Generate audited tables and cnsplots figures for the 60-matrix (58 distinct)
+Harwell-Boeing v3 benchmark (Order SAT with Sinz AMO) and 300-second SAT runs."""
 
 from __future__ import annotations
 
@@ -13,12 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from cbmp.graph import load_graph
-from cbmp.validator import validated_bandwidth
+from cbmp.validator import certify_record, validated_bandwidth
 
 REPORT = ROOT / "report"
 FIG_DIR = REPORT / "figures"
 SEC_DIR = REPORT / "sections"
 SUMMARY_DIR = ROOT / "results/summary/hb60_audit"
+
+V3_JSONL = ROOT / "results/raw/harwell_boeing_60_six_methods_30s_v3.jsonl"
+MANIFEST_CSV = ROOT / "data/harwell_boeing_60_manifest.csv"
 
 METHODS = [
     ("sat_pairwise", "Pairwise SAT"),
@@ -35,6 +38,8 @@ def _tex_escape(text: str) -> str:
 
 
 def _fmt_cell(r: dict, degree_lb: int) -> str:
+    if r.get("trivial_bound_closure"):
+        return f"\\textbf{{{r['incumbent']}}}\\textsuperscript{{\\textdagger}}"
     if r.get("error_type") == "preflight_model_size_limit":
         return "Guard"
     if r["termination_reason"] == "license_error":
@@ -50,26 +55,26 @@ def _fmt_cell(r: dict, degree_lb: int) -> str:
 
 
 def _classify(r: dict) -> str:
+    if r.get("trivial_bound_closure"):
+        return "OPT_TRIVIAL"
     if r.get("error_type") == "preflight_model_size_limit":
         return "Guard"
     if r["termination_reason"] == "license_error":
         return "License"
     if r["status"] == "OPTIMAL":
-        return "OPTIMAL"
+        return "OPT_SOLVER"
     if r["status"] == "FEASIBLE":
         return "FEASIBLE"
     return "NO_SOLUTION"
 
 
-def load_hb60():
-    with (ROOT / "data/harwell_boeing_60_manifest.csv").open(newline="", encoding="utf-8") as f:
+def load_hb60_v3():
+    with MANIFEST_CSV.open(newline="", encoding="utf-8") as f:
         manifest_rows = list(csv.DictReader(f))
     manifest = {r["instance"]: r for r in manifest_rows}
     records = [
         json.loads(line)
-        for line in (ROOT / "results/raw/harwell_boeing_60_six_methods_30s.jsonl")
-        .read_text(encoding="utf-8")
-        .splitlines()
+        for line in V3_JSONL.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
     assert len(records) == 360, f"Expected 360 records, got {len(records)}"
@@ -83,6 +88,7 @@ def load_hb60():
         g = graphs_cache[gid]
         if r["labeling"] is not None:
             validated_bandwidth(g.n, g.edges, r["labeling"], r["incumbent"])
+        certify_record(r, g.n, g.edges)
         by_graph[gid][r["method"]] = r
     return manifest_rows, manifest, by_graph
 
@@ -91,7 +97,6 @@ def update_bcsstk01_and_bcspwr02_300s():
     import cnsplots as cns
     import pandas as pd
 
-    # Load historical 300s pairwise on BCSSTK01 (commit 9df7be6)
     main_commit = "9df7be63e3a7c843c8b1eae836ef4fe3c440351d"
     hist_main = [
         json.loads(line)
@@ -106,14 +111,7 @@ def update_bcsstk01_and_bcspwr02_300s():
         and r["graph_id"] == "bcsstk01"
         and r["method"] == "sat_pairwise"
     ]
-    [ord_old_bcs] = [
-        r for r in hist_main
-        if r.get("commit_hash") == main_commit
-        and r["graph_id"] == "bcsstk01"
-        and r["method"] == "sat_order"
-    ]
 
-    # Load historical 300s pairwise on BCSPWR02
     hist_pwr = [
         json.loads(line)
         for line in (ROOT / "results/raw/bcspwr02_final.jsonl")
@@ -123,7 +121,6 @@ def update_bcsstk01_and_bcspwr02_300s():
     ]
     [pw_pwr] = [r for r in hist_pwr if r["method"] == "sat_pairwise"]
 
-    # Load new 300s fixed order SAT runs
     fixed_runs = {
         r["graph_id"]: r
         for r in (
@@ -137,20 +134,34 @@ def update_bcsstk01_and_bcspwr02_300s():
     ord_new_bcs = fixed_runs["bcsstk01"]
     ord_new_pwr = fixed_runs["bcspwr02"]
 
-    # Validate new labelings
+    sinz_runs = {
+        r["graph_id"]: r
+        for r in (
+            json.loads(line)
+            for line in (ROOT / "results/raw/order_sinz_300s_rerun.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        )
+    }
+    ord_sinz_bcs = sinz_runs["bcsstk01"]
+    ord_sinz_pwr = sinz_runs["bcspwr02"]
+
     g_bcs = load_graph(ROOT / "data/benchmarks/harwell_boeing/graphs/bcsstk01.json")
     g_pwr = load_graph(ROOT / "data/benchmarks/harwell_boeing/graphs/bcspwr02.json")
     validated_bandwidth(g_bcs.n, g_bcs.edges, ord_new_bcs["labeling"], ord_new_bcs["incumbent"])
     validated_bandwidth(g_pwr.n, g_pwr.edges, ord_new_pwr["labeling"], ord_new_pwr["incumbent"])
+    validated_bandwidth(g_bcs.n, g_bcs.edges, ord_sinz_bcs["labeling"], ord_sinz_bcs["incumbent"])
+    validated_bandwidth(g_pwr.n, g_pwr.edges, ord_sinz_pwr["labeling"], ord_sinz_pwr["incumbent"])
 
-    # 1. Update k23_table.tex (now comparing K=23 and K=12 on BCSSTK01)
     n, m = g_bcs.n, len(g_bcs.edges)
     pw_hist = {h["k"]: h for h in pw_bcs["decision_history"]}
     ord_hist = {h["k"]: h for h in ord_new_bcs["decision_history"]}
+    ord_sinz_hist = {h["k"]: h for h in ord_sinz_bcs["decision_history"]}
     rows_k = [
-        r"\begin{table}[htbp]\centering\small",
-        r"\caption{BCSSTK01 ($n=48$, $m=176$) clause counts and build times for Pairwise and the $O(mn)$ Order encoding at the first ($K=23$) and optimal ($K=12$) thresholds in the 300-second runs. Build time includes loading Glucose3.}",
-        r"\label{tab:k23}\begin{tabular}{llrrrr}\hline",
+        r"\begin{table}[pos=htbp]\centering\scriptsize",
+        r"\caption{BCSSTK01 ($n=48$, $m=176$) variable/clause counts and build times at the first ($K=23$) and last common ($K=12$) thresholds of the 300-second runs. Build time includes loading Glucose3. Sources: Pairwise, \texttt{six\_method\_benchmark.jsonl} (\texttt{9df7be6}); Order $O(mn)$+PW AMO, \texttt{order\_fixed\_300s\_rerun.jsonl}; Order $O(mn)$+Sinz AMO, \texttt{order\_sinz\_300s\_rerun.jsonl} (\texttt{2a8c2e4}).}",
+        r"\label{tab:k23}\setlength{\tabcolsep}{4pt}\begin{tabular}{llrrrr}\hline",
         r"Threshold & Encoding & Variables & Edge clauses & All clauses & Build (s)\\\hline",
     ]
     for k in (23, 12):
@@ -158,23 +169,30 @@ def update_bcsstk01_and_bcspwr02_300s():
         ord_edge = 2 * m * (n - k - 1)
         h_pw = pw_hist[k]
         h_ord = ord_hist[k]
+        h_sinz = ord_sinz_hist[k]
         rows_k.append(
             f"$K={k}$ & Pairwise & {h_pw['num_variables']:,} & {pw_edge:,} & {h_pw['num_clauses']:,} & {h_pw['build_time']:.3f}\\\\"
         )
         rows_k.append(
-            f"$K={k}$ & Order ($O(mn)$) & {h_ord['num_variables']:,} & {ord_edge:,} & {h_ord['num_clauses']:,} & {h_ord['build_time']:.3f}\\\\"
+            f"$K={k}$ & Order, $O(mn)$+PW AMO & {h_ord['num_variables']:,} & {ord_edge:,} & {h_ord['num_clauses']:,} & {h_ord['build_time']:.3f}\\\\"
+        )
+        rows_k.append(
+            f"$K={k}$ & Order, $O(mn)$+Sinz AMO & {h_sinz['num_variables']:,} & {ord_edge:,} & {h_sinz['num_clauses']:,} & {h_sinz['build_time']:.3f}\\\\"
         )
     rows_k.append(r"\hline\end{tabular}\end{table}")
     (SEC_DIR / "k23_table.tex").write_text("\n".join(rows_k) + "\n", encoding="utf-8")
 
-    # 2. Update bcspwr02_table.tex
     rows_pwr = [
-        r"\begin{table}[htbp]\centering\small",
-        r"\caption{BCSPWR02 ($n=49$, $m=59$), 300 seconds per encoding. Variables, clauses at $K=23$ and $K=7$, cumulative build time across all calls, decision count, final bounds, and termination reason.}",
-        r"\label{tab:larger}\begin{tabular}{lrrrrrrc}\hline",
+        r"\begin{table}[pos=htbp]\centering\scriptsize",
+        r"\caption{BCSPWR02 ($n=49$, $m=59$), 300 seconds per encoding. Clauses are those of the first formula ($K=23$) and of $K=7$; build time is cumulative over all formulas; Calls counts decisions with positive solver time. Sources: Pairwise, \texttt{bcspwr02\_final.jsonl} (\texttt{26c9d79}); Order $O(mn)$+PW AMO, \texttt{order\_fixed\_300s\_rerun.jsonl}; Order $O(mn)$+Sinz AMO, \texttt{order\_sinz\_300s\_rerun.jsonl} (\texttt{2a8c2e4}).}",
+        r"\label{tab:larger}\setlength{\tabcolsep}{3.5pt}\begin{tabular}{lrrrrrrc}\hline",
         r"Encoding & Vars & Clauses ($K{=}23$) & Clauses ($K{=}7$) & Build (s) & Calls & [LB, UB] & Reason\\\hline",
     ]
-    for label, rec in [("Pairwise", pw_pwr), ("Order ($O(mn)$)", ord_new_pwr)]:
+    for label, rec in [
+        ("Pairwise", pw_pwr),
+        ("Order, $O(mn)$+PW AMO", ord_new_pwr),
+        ("Order, $O(mn)$+Sinz AMO", ord_sinz_pwr),
+    ]:
         h = {x["k"]: x for x in rec["decision_history"]}
         calls = sum(x["solve_time"] > 0 for x in rec["decision_history"])
         rows_pwr.append(
@@ -184,30 +202,23 @@ def update_bcsstk01_and_bcspwr02_300s():
     rows_pwr.append(r"\hline\end{tabular}\end{table}")
     (SEC_DIR / "bcspwr02_table.tex").write_text("\n".join(rows_pwr) + "\n", encoding="utf-8")
 
-    # 3. Plot bcsstk01_thresholds.pdf (Pairwise vs Order O(mn^2) old vs Order O(mn) fixed)
     plot_rows = []
     for k in range(23, 10, -1):
         if k in pw_hist:
-            plot_rows.append({"K": k, "Encoding": "Pairwise", "Clauses": pw_hist[k]["num_clauses"]})
+            plot_rows.append({"K": k, "Encoding": "Pairwise O(n^3+mn^2)", "Clauses": pw_hist[k]["num_clauses"]})
         if k in ord_hist:
-            plot_rows.append({"K": k, "Encoding": "Order (interval O(mn))", "Clauses": ord_hist[k]["num_clauses"]})
-    ord_old_hist = {h["k"]: h for h in ord_old_bcs["decision_history"]}
-    for k in range(23, 11, -1):
-        if k in ord_old_hist:
-            plot_rows.append({"K": k, "Encoding": "Order (pointwise O(mn^2))", "Clauses": ord_old_hist[k]["num_clauses"]})
+            plot_rows.append({"K": k, "Encoding": "Order O(n^3+mn) (PW AMO)", "Clauses": ord_hist[k]["num_clauses"]})
+        if k in ord_sinz_hist:
+            plot_rows.append({"K": k, "Encoding": "Order O(n^2+mn) (Sinz AMO)", "Clauses": ord_sinz_hist[k]["num_clauses"]})
 
     cns.setup_matplotlib()
-    fig = cns.figure(width=390, height=190, unit="pt")
+    fig = cns.figure(width=390, height=195, unit="pt")
     ax = fig.add_subplot(111)
     cns.lineplot(data=pd.DataFrame(plot_rows), x="K", y="Clauses", hue="Encoding", marker="o", ax=ax)
     ax.invert_xaxis()
     ax.set(xlabel="Bandwidth threshold K (descending search order)", ylabel="Input clauses at one K")
+    ax.legend(loc="upper left", fontsize=6.5, frameon=True)
     cns.savefig(str(FIG_DIR / "bcsstk01_thresholds.pdf"), fig=fig)
-
-    print("BCSSTK01 300s fixed Order:", ord_new_bcs["status"], f"[{ord_new_bcs['lower_bound']},{ord_new_bcs['incumbent']}]",
-          f"total_clauses={ord_new_bcs['num_clauses']:,} build={ord_new_bcs['build_time']:.3f}s")
-    print("BCSPWR02 300s fixed Order:", ord_new_pwr["status"], f"[{ord_new_pwr['lower_bound']},{ord_new_pwr['incumbent']}]",
-          f"total_clauses={ord_new_pwr['num_clauses']:,} build={ord_new_pwr['build_time']:.3f}s")
 
 
 def generate_hb60_tables_and_figures(manifest_rows, manifest, by_graph):
@@ -217,67 +228,121 @@ def generate_hb60_tables_and_figures(manifest_rows, manifest, by_graph):
 
     SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Summary stats per method
-    counts = {m: Counter() for m, _ in METHODS}
-    max_n_opt = {m: 0 for m, _ in METHODS}
-    max_n_feas = {m: 0 for m, _ in METHODS}
+    distinct_rows = [r for r in manifest_rows if not r.get("duplicate_of")]
+    dup_rows = [r for r in manifest_rows if r.get("duplicate_of")]
+    assert len(manifest_rows) == 60 and len(distinct_rows) == 58
 
+    def compute_stats(rows_subset):
+        counts = {m: Counter() for m, _ in METHODS}
+        improved = {m: 0 for m, _ in METHODS}
+        eq_identity_nontrivial = {m: 0 for m, _ in METHODS}
+        worse_than_identity = {m: 0 for m, _ in METHODS}
+        max_n_opt_solver = {m: 0 for m, _ in METHODS}
+        max_n_improved = {m: 0 for m, _ in METHODS}
+        for row in rows_subset:
+            gid = row["instance"]
+            n = int(row["n"])
+            for m, _ in METHODS:
+                r = by_graph[gid][m]
+                cat = _classify(r)
+                counts[m][cat] += 1
+                id_bw = r["identity_bandwidth"]
+                inc = r["incumbent"]
+                if r.get("improved_over_identity"):
+                    improved[m] += 1
+                    max_n_improved[m] = max(max_n_improved[m], n)
+                if cat == "OPT_SOLVER":
+                    max_n_opt_solver[m] = max(max_n_opt_solver[m], n)
+                if not r.get("trivial_bound_closure") and inc is not None:
+                    if inc == id_bw:
+                        eq_identity_nontrivial[m] += 1
+                    elif inc > id_bw:
+                        worse_than_identity[m] += 1
+        return counts, improved, eq_identity_nontrivial, worse_than_identity, max_n_opt_solver, max_n_improved
+
+    c60, imp60, eq60, worse60, maxopt60, maximp60 = compute_stats(manifest_rows)
+    c58, imp58, eq58, worse58, maxopt58, maximp58 = compute_stats(distinct_rows)
+
+    over_budget = []
+    hard_killed = []
     for row in manifest_rows:
         gid = row["instance"]
-        n = int(row["n"])
         for m, _ in METHODS:
             r = by_graph[gid][m]
-            cat = _classify(r)
-            counts[m][cat] += 1
-            if cat == "OPTIMAL":
-                max_n_opt[m] = max(max_n_opt[m], n)
-                max_n_feas[m] = max(max_n_feas[m], n)
-            elif cat == "FEASIBLE":
-                max_n_feas[m] = max(max_n_feas[m], n)
+            if r["total_time"] > 35.0:
+                over_budget.append((gid, m, round(r["total_time"], 2), r["status"], r.get("error_type")))
+            if r.get("error_type") == "hard_timeout_killed":
+                hard_killed.append((gid, m, round(r["total_time"], 2)))
 
-    print("\n=== 60-GRAPH SUMMARY (30s budget) ===")
+    print("=== V3 AUDIT: 58 DISTINCT GRAPHS (60 MATRICES) ===")
+    print("Duplicate matrices:", [(r["instance"], r["duplicate_of"]) for r in dup_rows])
+    print("Runs > 35s:", over_budget)
+    print("Hard-killed runs:", hard_killed)
+    print("\n--- 58 DISTINCT GRAPHS ---")
     for m, label in METHODS:
-        c = counts[m]
-        print(f"{label:14s} | OPT={c['OPTIMAL']:2d} FEAS={c['FEASIBLE']:2d} NS={c['NO_SOLUTION']:2d} "
-              f"Guard={c['Guard']:2d} Lic={c['License']:2d} | max_n_opt={max_n_opt[m]:4d} max_n_feas={max_n_feas[m]:4d}")
+        c = c58[m]
+        print(
+            f"{label:14s} | OPT_S={c['OPT_SOLVER']:2d} OPT_T={c['OPT_TRIVIAL']:2d} "
+            f"FEAS={c['FEASIBLE']:2d} NS={c['NO_SOLUTION']:2d} Guard={c['Guard']:2d} Lic={c['License']:2d} | "
+            f"Impr={imp58[m]:2d} EqId(nt)={eq58[m]:2d} WorseId={worse58[m]:2d} | "
+            f"max_optS={maxopt58[m]:4d} max_impr={maximp58[m]:4d}"
+        )
+    print("\n--- 60 MATRICES ---")
+    for m, label in METHODS:
+        c = c60[m]
+        print(
+            f"{label:14s} | OPT_S={c['OPT_SOLVER']:2d} OPT_T={c['OPT_TRIVIAL']:2d} "
+            f"FEAS={c['FEASIBLE']:2d} NS={c['NO_SOLUTION']:2d} Guard={c['Guard']:2d} Lic={c['License']:2d} | "
+            f"Impr={imp60[m]:2d} EqId(nt)={eq60[m]:2d} WorseId={worse60[m]:2d}"
+        )
 
-    # 1. hb60_summary_table.tex
+    # 1. hb60_summary_table.tex (reports 58 distinct graphs, with 60-matrix note in caption)
     sum_lines = [
-        r"\begin{table}[htbp]\centering\small",
-        r"\caption{Outcome summary across all 60 verified Harwell--Boeing graphs ($9 \le n \le 5{,}005$) under a uniform 30-second budget (one thread, seed 0). Guard denotes preflight size-limit rejection; License denotes solver license limits.}",
-        r"\label{tab:hb60-summary}\begin{tabular}{lrrrrrrr}\hline",
-        r"Method & OPT & FEAS & No sol. & Guard & License & Max $n$ (OPT) & Max $n$ (Feas.)\\\hline",
+        r"\begin{table}[pos=htbp]\centering\scriptsize",
+        r"\caption{Outcome summary on the 58 distinct Harwell--Boeing graphs (60 staged matrices; \texttt{bcsstk07}$\equiv$\texttt{bcsstk06} and \texttt{bcsstk12}$\equiv$\texttt{bcsstk11} are excluded from distinct counts) under the uniform 30-second budget (v3: Order SAT with Sinz AMO at commit \texttt{2a8c2e4}; other five methods at commit \texttt{afa7f95}; one thread, seed 0). \emph{OPT (solver)} counts optimality certified by the solver; \emph{OPT (triv.)} counts trivial bound closures ($\lceil\Delta/2\rceil = B_{\text{id}}$ or $\lfloor n/2\rfloor$) checked uniformly before size guards; \emph{Impr.} counts graphs strictly improving over the identity permutation. On unsolved graphs, the lower bound equals the degree bound $\lceil\Delta(G)/2\rceil$ everywhere except CP Optimizer on \texttt{dwt\_59} (4 vs.\ 3) and \texttt{dwt\_72} (3 vs.\ 2).}",
+        r"\label{tab:hb60-summary}\setlength{\tabcolsep}{4pt}\begin{tabular}{lrrrrrrrr}\hline",
+        r"Method & OPT (solver) & OPT (triv.) & FEAS & No sol. & Guard & Impr. & Max $n$ (OPT\textsubscript{s}) & Max $n$ (Impr.)\\\hline",
     ]
     for m, label in METHODS:
-        c = counts[m]
+        c = c58[m]
         sum_lines.append(
-            f"{label} & {c['OPTIMAL']} & {c['FEASIBLE']} & {c['NO_SOLUTION']} & {c['Guard']} & {c['License']} "
-            f"& {max_n_opt[m] if max_n_opt[m] else '--'} & {max_n_feas[m] if max_n_feas[m] else '--'}\\\\"
+            f"{label} & {c['OPT_SOLVER']} & {c['OPT_TRIVIAL']} & {c['FEASIBLE']} & {c['NO_SOLUTION']} "
+            f"& {c['Guard']} & {imp58[m]} & {maxopt58[m] if maxopt58[m] else '--'} "
+            f"& {maximp58[m] if maximp58[m] else '--'}\\\\"
         )
     sum_lines.append(r"\hline\end{tabular}\end{table}")
     (SEC_DIR / "hb60_summary_table.tex").write_text("\n".join(sum_lines) + "\n", encoding="utf-8")
 
-    # 2. hb60_small_table.tex (all 12 graphs with n <= 112 where at least one SAT/MIP passes guard)
-    small_rows = [r for r in manifest_rows if int(r["n"]) <= 112]
+    # 2. hb60_small_table.tex (all 12 graphs with n <= 112, all distinct)
+    small_rows = [r for r in distinct_rows if int(r["n"]) <= 112]
     sm_lines = [
-        r"\begin{table}[htbp]\centering\scriptsize",
-        r"\caption{Detailed six-method results on all 12 Harwell--Boeing graphs with $n \le 112$ under the uniform 30-second budget. Bold numbers are proven optima; intervals give $[\text{LB}, \text{UB}]$ at timeout. Notice that the $O(mn)$ Order SAT encoding passes the one-million-clause guard on all 12 graphs, whereas Pairwise SAT and both MIP models are guarded on \texttt{bcsstk02}, \texttt{dwt\_87}, and \texttt{bcsstk03}.}",
-        r"\label{tab:hb60-small}\setlength{\tabcolsep}{3.5pt}\begin{tabular}{lrrcccccc}\hline",
-        r"Instance & $n$ & $m$ & Pairwise SAT & Order SAT & CP-SAT & CP Optimizer & CPLEX MIP & Gurobi MIP\\\hline",
+        r"\begin{table}[pos=htbp]\centering\scriptsize",
+        r"\caption{Detailed six-method results (v3, 30-second budget; Order SAT uses Sinz AMO) on all 12 Harwell--Boeing graphs with $n \le 112$. \emph{Id.} is the identity-permutation bandwidth. Bold entries are proven optima; \textsuperscript{\textdagger} marks trivial bound closures ($\lceil\Delta/2\rceil = B_{\text{id}}$ or $\lfloor n/2\rfloor$). Intervals give $[\text{LB}, \text{UB}]$ at timeout, where LB is the degree bound $\lceil\Delta(G)/2\rceil$ except for CP Optimizer on \texttt{dwt\_59} (LB 4) and \texttt{dwt\_72} (LB 3).}",
+        r"\label{tab:hb60-small}\setlength{\tabcolsep}{2.8pt}\begin{tabular}{lrrrcccccc}\hline",
+        r"Instance & $n$ & $m$ & Id. & Pairwise SAT & Order SAT & CP-SAT & CP Optimizer & CPLEX MIP & Gurobi MIP\\\hline",
     ]
     print("\n=== 12 SMALL/MEDIUM GRAPHS (n <= 112) ===")
     for row in small_rows:
         gid = row["instance"]
         n, m_edges = int(row["n"]), int(row["m"])
         deg_lb = (int(row["max_degree"]) + 1) // 2
+        id_bw = by_graph[gid]["sat_order"]["identity_bandwidth"]
         cells = [_fmt_cell(by_graph[gid][m], deg_lb) for m, _ in METHODS]
-        sm_lines.append(f"\\texttt{{{_tex_escape(gid)}}} & {n} & {m_edges:,} & " + " & ".join(cells) + r"\\")
-        print(f"{gid:10s} n={n:3d} m={m_edges:4d} | " + " | ".join(c.replace("\\textbf{", "").replace("}", "*") for c in cells))
+        sm_lines.append(
+            f"\\texttt{{{_tex_escape(gid)}}} & {n} & {m_edges:,} & {id_bw} & " + " & ".join(cells) + r"\\"
+        )
+        print(
+            f"{gid:10s} n={n:3d} m={m_edges:4d} id={id_bw:2d} | "
+            + " | ".join(
+                c.replace("\\textbf{", "").replace("}\\textsuperscript{\\textdagger}", "T").replace("}", "*")
+                for c in cells
+            )
+        )
     sm_lines.append(r"\hline\end{tabular}\end{table}")
     (SEC_DIR / "hb60_small_table.tex").write_text("\n".join(sm_lines) + "\n", encoding="utf-8")
 
-    # 3. hb60_large_table.tex (48 large graphs n > 112 summarized by size tier + full appendix table)
-    large_rows = [r for r in manifest_rows if int(r["n"]) > 112]
+    # 3. hb60_large_table.tex (46 distinct graphs with n > 112, 48 matrices including 2 duplicates)
+    large_distinct = [r for r in distinct_rows if int(r["n"]) > 112]
     tiers = [
         ("Medium ($132 \\le n \\le 361$)", 113, 361),
         ("Large ($419 \\le n \\le 878$)", 362, 878),
@@ -285,17 +350,19 @@ def generate_hb60_tables_and_figures(manifest_rows, manifest, by_graph):
         ("Extreme ($2{,}003 \\le n \\le 5{,}005$)", 1474, 10000),
     ]
     lg_lines = [
-        r"\begin{table}[htbp]\centering\small",
-        r"\caption{Scalability summary on the 48 larger Harwell--Boeing graphs ($132 \le n \le 5{,}005$, 30-second budget). All four SAT and MIP methods are rejected by the one-million-clause/constraint preflight guard on every graph in this tier. Columns show how many graphs return a validated feasible layout (Feas.), how many time out without a layout (No sol.), and the median incumbent bandwidth over graphs where both CP engines found a layout.}",
-        r"\label{tab:hb60-large}\begin{tabular}{lrccccccc}\hline",
-        r" & & \multicolumn{2}{c}{CP-SAT} & \multicolumn{2}{c}{CP Optimizer} & \multicolumn{3}{c}{Head-to-head (both feas.)}\\",
-        r"Size tier & Graphs & Feas. & No sol. & Feas. & No sol. & Shared & CP-SAT better & CP Opt. better\\\hline",
+        r"\begin{table}[pos=htbp]\centering\scriptsize",
+        r"\caption{Scalability summary on the 46 distinct larger Harwell--Boeing graphs ($132 \le n \le 5{,}005$, 30-second budget, v3). Pairwise SAT and both MIP methods are rejected by the one-million-clause/constraint guard on all 46 graphs; Order SAT (Sinz AMO) clears the guard on all 9 Medium graphs with $132 \le n \le 245$ (returning the identity bandwidth at timeout) and is guarded for $n \ge 307$ (see Table~\ref{tab:hb60-appendix}). Columns show graphs with a validated feasible layout (Feas.), strict improvements over identity (Impr.), timeouts without a layout (No sol.), and head-to-head CP comparisons.}",
+        r"\label{tab:hb60-large}\setlength{\tabcolsep}{3.5pt}\begin{tabular}{lrccccccccc}\hline",
+        r" & & \multicolumn{3}{c}{CP-SAT} & \multicolumn{3}{c}{CP Optimizer} & \multicolumn{3}{c}{Both feasible}\\",
+        r"Size tier & Graphs & Feas. & Impr. & No sol. & Feas. & Impr. & No sol. & Shared & CP-SAT & CP Opt.\\\hline",
     ]
     for label, lo, hi in tiers:
-        sub = [r for r in large_rows if lo <= int(r["n"]) <= hi]
-        cps_f = sum(_classify(by_graph[r["instance"]]["cp_sat"]) in ("OPTIMAL", "FEASIBLE") for r in sub)
+        sub = [r for r in large_distinct if lo <= int(r["n"]) <= hi]
+        cps_f = sum(_classify(by_graph[r["instance"]]["cp_sat"]) in ("OPT_SOLVER", "OPT_TRIVIAL", "FEASIBLE") for r in sub)
+        cps_i = sum(bool(by_graph[r["instance"]]["cp_sat"].get("improved_over_identity")) for r in sub)
         cps_ns = len(sub) - cps_f
-        cpo_f = sum(_classify(by_graph[r["instance"]]["cplex_cp"]) in ("OPTIMAL", "FEASIBLE") for r in sub)
+        cpo_f = sum(_classify(by_graph[r["instance"]]["cplex_cp"]) in ("OPT_SOLVER", "OPT_TRIVIAL", "FEASIBLE") for r in sub)
+        cpo_i = sum(bool(by_graph[r["instance"]]["cplex_cp"].get("improved_over_identity")) for r in sub)
         cpo_ns = len(sub) - cpo_f
         shared, cps_win, cpo_win = 0, 0, 0
         for r in sub:
@@ -308,84 +375,109 @@ def generate_hb60_tables_and_figures(manifest_rows, manifest, by_graph):
                 elif b["incumbent"] < a["incumbent"]:
                     cpo_win += 1
         lg_lines.append(
-            f"{label} & {len(sub)} & {cps_f} & {cps_ns} & {cpo_f} & {cpo_ns} & {shared} & {cps_win} & {cpo_win}\\\\"
+            f"{label} & {len(sub)} & {cps_f} & {cps_i} & {cps_ns} & {cpo_f} & {cpo_i} & {cpo_ns} "
+            f"& {shared} & {cps_win} & {cpo_win}\\\\"
         )
     lg_lines.append(r"\hline\end{tabular}\end{table}")
     (SEC_DIR / "hb60_large_table.tex").write_text("\n".join(lg_lines) + "\n", encoding="utf-8")
 
-    # 4. Full 48-graph appendix table (two side-by-side panels of 24 rows each so it fits cleanly on 1 page!)
-    half = (len(large_rows) + 1) // 2
+    # 4. Full 48-matrix appendix table (with Id. column and duplicate footnotes)
+    large_all = [r for r in manifest_rows if int(r["n"]) > 112]
+    half = (len(large_all) + 1) // 2
     app_lines = [
-        r"\begin{table}[htbp]\centering\scriptsize",
-        r"\caption{Complete 30-second results for CP-SAT and IBM CP Optimizer on all 48 larger Harwell--Boeing graphs ($n \ge 132$). All SAT and MIP methods are guarded by the preflight limit on these graphs. Entries show validated incumbent bandwidth (or \texttt{--} when no layout was found before timeout); LB is the degree bound $\lceil\Delta(G)/2\rceil$.}",
-        r"\label{tab:hb60-appendix}\setlength{\tabcolsep}{3pt}\begin{tabular}{lrrrcc|lrrrcc}\hline",
-        r"Instance & $n$ & $m$ & LB & CP-SAT & CP Opt. & Instance & $n$ & $m$ & LB & CP-SAT & CP Opt.\\\hline",
+        r"\begin{table}[pos=htbp]\centering\scriptsize",
+        r"\caption{Complete 30-second v3 results for Order SAT (Ord, Sinz AMO), CP-SAT (CP-S), and IBM CP Optimizer (CP-O) on all 48 larger Harwell--Boeing matrices ($n \ge 132$; 46 distinct graphs, with \textsuperscript{*} marking exact duplicates \texttt{bcsstk07}$\equiv$\texttt{bcsstk06} and \texttt{bcsstk12}$\equiv$\texttt{bcsstk11}). Pairwise SAT and both MIP methods are guarded on all 48 matrices. LB is $\lceil\Delta(G)/2\rceil$; Id.\ is identity bandwidth; \texttt{G} denotes preflight guard; \texttt{--} denotes timeout without a layout.}",
+        r"\label{tab:hb60-appendix}\setlength{\tabcolsep}{1.8pt}\begin{tabular}{lrrrrccc|lrrrrccc}\hline",
+        r"Instance & $n$ & $m$ & LB & Id. & Ord & CP-S & CP-O & Instance & $n$ & $m$ & LB & Id. & Ord & CP-S & CP-O\\\hline",
     ]
     for i in range(half):
-        left = large_rows[i]
-        right = large_rows[i + half] if i + half < len(large_rows) else None
+        left = large_all[i]
+        right = large_all[i + half] if i + half < len(large_all) else None
 
         def fmt_side(row):
             if row is None:
-                return "& & & & &"
+                return "& & & & & & &"
             gid = row["instance"]
             n, me = int(row["n"]), int(row["m"])
             lb = (int(row["max_degree"]) + 1) // 2
+            id_bw = by_graph[gid]["cplex_cp"]["identity_bandwidth"]
+            o_rec = by_graph[gid]["sat_order"]
+            if o_rec.get("error_type") == "preflight_model_size_limit":
+                so = "G"
+            elif o_rec["incumbent"] is not None:
+                so = str(o_rec["incumbent"])
+            else:
+                so = "--"
             a = by_graph[gid]["cp_sat"]["incumbent"]
             b = by_graph[gid]["cplex_cp"]["incumbent"]
             sa = str(a) if a is not None else "--"
             sb = str(b) if b is not None else "--"
-            return f"\\texttt{{{_tex_escape(gid)}}} & {n} & {me:,} & {lb} & {sa} & {sb}"
+            star = r"\textsuperscript{*}" if row.get("duplicate_of") else ""
+            return f"\\texttt{{{_tex_escape(gid)}}}{star} & {n} & {me:,} & {lb} & {id_bw} & {so} & {sa} & {sb}"
 
         app_lines.append(f"{fmt_side(left)} & {fmt_side(right)}\\\\")
     app_lines.append(r"\hline\end{tabular}\end{table}")
     (SEC_DIR / "hb60_appendix_table.tex").write_text("\n".join(app_lines) + "\n", encoding="utf-8")
 
-    # 5. cnsplots Figure: 60-graph outcomes & CP scalability
+    # 5. cnsplots Figure: 58 distinct graphs outcomes & bandwidth ratio vs identity
     cns.setup_matplotlib()
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.2, 3.1))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.2, 3.2))
 
-    # Panel A: stacked horizontal bar of outcomes across 60 graphs
     method_labels = [lbl for _, lbl in METHODS]
-    cats = ["OPTIMAL", "FEASIBLE", "NO_SOLUTION", "Guard", "License"]
+    cats = ["OPT_SOLVER", "OPT_TRIVIAL", "FEASIBLE", "NO_SOLUTION", "Guard"]
+    cat_names = {
+        "OPT_SOLVER": "OPT (solver)",
+        "OPT_TRIVIAL": "OPT (trivial)",
+        "FEASIBLE": "FEASIBLE",
+        "NO_SOLUTION": "No sol.",
+        "Guard": "Guard",
+    }
     cat_colors = {
-        "OPTIMAL": "#2b8cbe",
+        "OPT_SOLVER": "#0868ac",
+        "OPT_TRIVIAL": "#43a2ca",
         "FEASIBLE": "#7bccc4",
         "NO_SOLUTION": "#fdae6b",
         "Guard": "#bdbdbd",
-        "License": "#e34a33",
     }
     left_acc = [0] * len(METHODS)
     y_pos = list(range(len(METHODS)))
     for cat in cats:
-        vals = [counts[m][cat] for m, _ in METHODS]
+        vals = [c58[m][cat] for m, _ in METHODS]
         if any(vals):
-            ax1.barh(y_pos, vals, left=left_acc, label=cat, color=cat_colors[cat], edgecolor="white", linewidth=0.5)
+            ax1.barh(
+                y_pos, vals, left=left_acc, label=cat_names[cat],
+                color=cat_colors[cat], edgecolor="white", linewidth=0.5,
+            )
             left_acc = [a + b for a, b in zip(left_acc, vals)]
     ax1.set_yticks(y_pos)
     ax1.set_yticklabels(method_labels)
     ax1.invert_yaxis()
-    ax1.set_xlabel("Number of graphs (out of 60)")
-    ax1.set_title("(a) Outcome breakdown (30 s budget)")
-    ax1.legend(loc="lower right", fontsize=7, frameon=True)
+    ax1.set_xlabel("Number of distinct graphs (out of 58)")
+    ax1.set_title("(a) Outcome breakdown (30 s, v3)")
+    ax1.legend(loc="lower right", fontsize=6.5, frameon=True)
 
-    # Panel B: incumbent bandwidth vs n (log x) for CP-SAT, CP Optimizer, and Order SAT
     scatter_rows = []
-    for row in manifest_rows:
+    for row in distinct_rows:
         gid = row["instance"]
         n = int(row["n"])
-        for m, lbl in [("sat_order", "Order SAT"), ("cp_sat", "CP-SAT"), ("cplex_cp", "CP Optimizer")]:
-            inc = by_graph[gid][m]["incumbent"]
-            if inc is not None:
-                scatter_rows.append({"n": n, "Bandwidth": inc, "Method": lbl})
+        for m, lbl in [
+            ("sat_order", "Order SAT (O(n^2+mn), Sinz AMO)"),
+            ("cp_sat", "CP-SAT"),
+            ("cplex_cp", "CP Optimizer"),
+        ]:
+            r = by_graph[gid][m]
+            inc = r["incumbent"]
+            id_bw = r["identity_bandwidth"]
+            if inc is not None and id_bw > 0:
+                scatter_rows.append({"n": n, "Ratio": inc / id_bw, "Method": lbl})
     df_sc = pd.DataFrame(scatter_rows)
-    cns.scatterplot(data=df_sc, x="n", y="Bandwidth", hue="Method", style="Method", s=24, alpha=0.85, ax=ax2)
+    cns.scatterplot(data=df_sc, x="n", y="Ratio", hue="Method", style="Method", s=24, alpha=0.85, ax=ax2)
+    ax2.axhline(1.0, color="#636363", linestyle="--", linewidth=0.8)
     ax2.set_xscale("log")
-    ax2.set_yscale("log")
     ax2.set_xlabel("Number of vertices n (log scale)")
-    ax2.set_ylabel("Validated incumbent bandwidth (log scale)")
-    ax2.set_title("(b) Incumbent bandwidth across 60 graphs")
-    ax2.legend(loc="upper left", fontsize=7, frameon=True)
+    ax2.set_ylabel("Incumbent / identity bandwidth")
+    ax2.set_title("(b) Solution quality vs. identity (58 graphs)")
+    ax2.legend(loc="lower right", fontsize=6.5, frameon=True)
 
     fig.tight_layout()
     cns.savefig(str(FIG_DIR / "hb60_scalability.pdf"), fig=fig)
@@ -398,11 +490,15 @@ def generate_hb60_tables_and_figures(manifest_rows, manifest, by_graph):
             r = by_graph[gid][m]
             csv_rows.append({
                 "instance": gid,
+                "duplicate_of": row.get("duplicate_of", ""),
                 "n": row["n"],
                 "m": row["m"],
                 "max_degree": row["max_degree"],
+                "identity_bandwidth": r["identity_bandwidth"],
                 "method": m,
                 "category": _classify(r),
+                "trivial_bound_closure": r.get("trivial_bound_closure"),
+                "improved_over_identity": r.get("improved_over_identity"),
                 "status": r["status"],
                 "termination_reason": r["termination_reason"],
                 "lower_bound": r["lower_bound"],
@@ -412,16 +508,18 @@ def generate_hb60_tables_and_figures(manifest_rows, manifest, by_graph):
                 "total_time": r["total_time"],
                 "num_variables": r["num_variables"],
                 "num_clauses": r["num_clauses"],
+                "license_id": r.get("license_id"),
+                "commit_hash": r.get("commit_hash"),
             })
-    with (SUMMARY_DIR / "hb60_30s_ledger.csv").open("w", newline="", encoding="utf-8") as f:
+    with (SUMMARY_DIR / "hb60_30s_v3_ledger.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(csv_rows[0].keys()))
         w.writeheader()
         w.writerows(csv_rows)
-    print(f"\nWrote tables to {SEC_DIR} and figures to {FIG_DIR}")
+    print(f"\nWrote v3 tables to {SEC_DIR} and figures to {FIG_DIR}")
 
 
 def main():
-    manifest_rows, manifest, by_graph = load_hb60()
+    manifest_rows, manifest, by_graph = load_hb60_v3()
     update_bcsstk01_and_bcspwr02_300s()
     generate_hb60_tables_and_figures(manifest_rows, manifest, by_graph)
 

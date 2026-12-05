@@ -1,9 +1,11 @@
-\begin{table}[htbp]\centering\small
-\caption{BCSSTK01 ($n=48$, $m=176$) clause counts and build times for Pairwise and the $O(mn)$ Order encoding at the first ($K=23$) and optimal ($K=12$) thresholds in the 300-second runs. Build time includes loading Glucose3.}
-\label{tab:k23}\begin{tabular}{llrrrr}\hline
+\begin{table}[pos=htbp]\centering\scriptsize
+\caption{BCSSTK01 ($n=48$, $m=176$) variable/clause counts and build times at the first ($K=23$) and last common ($K=12$) thresholds of the 300-second runs. Build time includes loading Glucose3. Sources: Pairwise, \texttt{six\_method\_benchmark.jsonl} (\texttt{9df7be6}); Order $O(mn)$+PW AMO, \texttt{order\_fixed\_300s\_rerun.jsonl}; Order $O(mn)$+Sinz AMO, \texttt{order\_sinz\_300s\_rerun.jsonl} (\texttt{2a8c2e4}).}
+\label{tab:k23}\setlength{\tabcolsep}{4pt}\begin{tabular}{llrrrr}\hline
 Threshold & Encoding & Variables & Edge clauses & All clauses & Build (s)\\\hline
 $K=23$ & Pairwise & 2,304 & 8,448 & 116,784 & 0.191\\
-$K=23$ & Order ($O(mn)$) & 2,256 & 8,448 & 64,800 & 0.047\\
+$K=23$ & Order, $O(mn)$+PW AMO & 2,256 & 8,448 & 64,800 & 0.047\\
+$K=23$ & Order, $O(mn)$+Sinz AMO & 6,672 & 8,448 & 19,536 & 0.016\\
 $K=12$ & Pairwise & 2,304 & 194,304 & 302,640 & 0.290\\
-$K=12$ & Order ($O(mn)$) & 2,256 & 12,320 & 68,672 & 0.050\\
+$K=12$ & Order, $O(mn)$+PW AMO & 2,256 & 12,320 & 68,672 & 0.050\\
+$K=12$ & Order, $O(mn)$+Sinz AMO & 6,672 & 12,320 & 23,408 & 0.018\\
 \hline\end{tabular}\end{table}
