@@ -13,6 +13,39 @@ from ..validator import validated_bandwidth
 
 CPO_EXEC_PATH = "/home/barium/ibm/ILOG/CPLEX_Studio222/cpoptimizer/bin/x86-64_linux/cpoptimizer"
 
+_LICENSE_PROBE: dict = {}
+
+
+def check_cp_optimizer_license() -> dict:
+    """Probe whether CP Optimizer enforces the Community Edition size limit.
+
+    The Community Edition rejects models with more than 1000 variables or
+    constraints, so a 1001-variable model detects it directly. Cached per process.
+    """
+    if _LICENSE_PROBE:
+        return dict(_LICENSE_PROBE)
+    model = CpoModel(name="CBMP_CPO_LICENSE_PROBE")
+    size = 1001
+    variables = [model.integer_var(0, 1, name=f"x_{i}") for i in range(size)]
+    model.add(model.sum(variables) >= 0)
+    executable = which("cpoptimizer")
+    if executable is None and Path(CPO_EXEC_PATH).is_file():
+        executable = CPO_EXEC_PATH
+    options = {"execfile": executable} if executable else {}
+    try:
+        solution = model.solve(**options, TimeLimit=5, TimeMode="ElapsedTime",
+                               Workers=1, trace_log=False)
+        limited = False
+        version = solution.get_process_infos().get_solver_version()
+    except Exception as exc:  # solver reports the edition limit as an exception
+        message = str(exc).lower()
+        if "community" in message or "size limit" in message or "too large" in message:
+            limited, version = True, None
+        else:
+            raise
+    _LICENSE_PROBE.update(solver_version=version, size_limited=limited)
+    return dict(_LICENSE_PROBE)
+
 # CHÚ Ý: NẾU CHẠY TRÊN MÁY KHÁC, ĐỪNG XÓA PHẦN CODE TÔI VIẾT, MÁY TÔI (ĐỨC) DÙNG LINUX, ĐƯỜNG DẪN TẢI
 # CPLEX OPTIMIZER KHÔNG Ở MẶC ĐỊNH. NẾU MUỐN CHẠY THÌ COMMENT CODE CỦA TÔI VÀ UNCOMMENT CÁI ĐỐNG BÊN DƯỚI
 

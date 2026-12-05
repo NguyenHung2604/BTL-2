@@ -35,7 +35,8 @@ from cbmp.harwell_boeing import read_harwell_boeing, read_matrix  # noqa: E402
 from cbmp.models.mip import MIPFormulation  # noqa: E402
 from cbmp.objective import bandwidth  # noqa: E402
 from cbmp.result import append_jsonl, normalize_result, read_jsonl  # noqa: E402
-from cbmp.solvers.cplex_mip import solve_cplex  # noqa: E402
+from cbmp.solvers.cplex_cp import check_cp_optimizer_license  # noqa: E402
+from cbmp.solvers.cplex_mip import check_cplex_license, solve_cplex  # noqa: E402
 from cbmp.solvers.gurobi_mip import check_gurobi_license, solve_gurobi  # noqa: E402
 from cbmp.validator import certify_record  # noqa: E402
 
@@ -506,6 +507,27 @@ def run_benchmark(
                 "Run outside sandbox or configure GRB_LICENSE_FILE."
             )
 
+    if (
+        not dry_run
+        and "cplex_mip" in methods
+        and SOLVER_REGISTRY.get("cplex_mip") is solve_cplex
+    ):
+        cplex_info = check_cplex_license()
+        if cplex_info["size_limited"]:
+            raise RuntimeError(
+                "CPLEX preflight failed: restricted community license in use "
+                f"(version {cplex_info['solver_version']}, 1000 variable/constraint limit)."
+            )
+
+    cpo_info = None
+    if not dry_run and "cplex_cp" in methods:
+        cpo_info = check_cp_optimizer_license()
+        if cpo_info["size_limited"]:
+            raise RuntimeError(
+                "CP Optimizer preflight failed: restricted community license in use "
+                "(1000 variable/constraint limit)."
+            )
+
     loaded_instances = [_load_instance(item, base_dir) for item in instances]
     old_records = read_jsonl(output_path) if resume and output_path.exists() else []
     done = {_run_key(record) for record in old_records}
@@ -571,6 +593,8 @@ def run_benchmark(
             }
             if windows_job_memory_mib is not None:
                 metadata["windows_job_memory_mib"] = windows_job_memory_mib
+            if method == "cplex_cp" and cpo_info is not None:
+                metadata["size_limited"] = cpo_info["size_limited"]
             key_record = dict(metadata)
             if resume and _run_key(key_record) in done:
                 print(f"[SKIP] {instance['graph_id']} / {method}: already in JSONL")

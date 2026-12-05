@@ -1,6 +1,7 @@
 """CPLEX MIP adapter for the Cyclic Bandwidth Minimization Problem."""
 
 import math
+from functools import lru_cache
 from time import perf_counter
 from typing import Any, Dict, Optional
 
@@ -12,6 +13,40 @@ from ..validator import validated_bandwidth
 
 class _BuildDeadlineExceeded(Exception):
     """Internal signal used when the adapter's total wall-clock budget expires."""
+
+
+@lru_cache(maxsize=1)
+def check_cplex_license() -> Dict[str, Any]:
+    """Probe whether CPLEX enforces the Community Edition size limit.
+
+    The Community Edition rejects models with more than 1000 variables or
+    1000 constraints (error 1016), so a 1001-variable LP detects it directly.
+    """
+    import cplex
+
+    model = cplex.Cplex()
+    try:
+        model.set_log_stream(None)
+        model.set_results_stream(None)
+        model.set_warning_stream(None)
+        model.set_error_stream(None)
+        size = 1001
+        model.variables.add(obj=[1.0] * size, lb=[0.0] * size, ub=[1.0] * size)
+        model.linear_constraints.add(
+            lin_expr=[cplex.SparsePair(ind=[0], val=[1.0])], senses="L", rhs=[1.0],
+        )
+        try:
+            model.solve()
+            limited = False
+        except cplex.exceptions.CplexSolverError as exc:
+            message = str(exc).lower()
+            if "community edition" in message or "error 1016" in message or "size limits" in message:
+                limited = True
+            else:
+                raise
+        return {"solver_version": model.get_version(), "size_limited": limited}
+    finally:
+        model.end()
 
 
 def _empty_result() -> Dict[str, Any]:
@@ -31,6 +66,7 @@ def _empty_result() -> Dict[str, Any]:
         "solver_status": None,
         "solver_status_name": None,
         "solver_version": None,
+        "size_limited": None,
         "error_type": None,
         "error_message": None,
     }
@@ -86,6 +122,7 @@ def solve_cplex(
         check_deadline()
         model = cplex.Cplex()
         result["solver_version"] = model.get_version()
+        result["size_limited"] = check_cplex_license()["size_limited"]
 
         if not output_flag:
             model.set_log_stream(None)
@@ -265,6 +302,13 @@ def solve_cplex(
             or "error 1016" in message
         ):
             result["termination_reason"] = "license_error"
+            if (
+                "community edition" in message
+                or "error 1016" in message
+                or "problem size limits" in message
+            ):
+                result["size_limited"] = True
+                result["error_message"] = f"restricted community license in use: {exc}"
 
     finally:
         if build_start is not None and result["build_time"] == 0.0:
