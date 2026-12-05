@@ -1,7 +1,6 @@
 """Pure threshold encoding. Positive y[v,t] means labels[v] <= t."""
 
 from collections.abc import Sequence
-from itertools import combinations
 from time import perf_counter
 from typing import TypedDict
 
@@ -11,6 +10,7 @@ from ..graph import Graph
 class OrderMetadata(TypedDict):
     n: int
     var_map: dict[tuple[int, int], int]
+    num_variables: int
 
 
 def threshold(v: int, t: int, n: int) -> int:
@@ -59,13 +59,19 @@ def _append_directed_distance_clauses(
 
 
 def build(graph: Graph, k: int, *, deadline: float | None = None) -> tuple[list[list[int]], OrderMetadata]:
-    """Monotone chains select one position. Forbid collisions and distant edge pairs."""
+    """Monotone chains select one position. Forbid collisions (Sinz AMO) and distant edge pairs."""
     n = graph.n
     if deadline is not None and perf_counter() >= deadline:
         raise TimeoutError("CNF build deadline reached")
 
     var_map = {(v, t): threshold(v, t, n) for v in graph.vertices for t in range(n - 1)}
-    metadata: OrderMetadata = {"n": n, "var_map": var_map}
+    if n < 2:
+        total_vars = 0
+    elif n == 2:
+        total_vars = 2
+    else:
+        total_vars = 3 * n * n - 5 * n
+    metadata: OrderMetadata = {"n": n, "var_map": var_map, "num_variables": total_vars}
     if k < 0:
         return [[]], metadata
 
@@ -78,23 +84,61 @@ def build(graph: Graph, k: int, *, deadline: float | None = None) -> tuple[list[
     if n < 2:
         return clauses, metadata
 
-    diff_table = _build_diff_table(n)
+    if n == 2:
+        y0 = threshold(0, 0, 2)
+        y1 = threshold(1, 0, 2)
+        clauses.append([-y0, -y1])
+        clauses.append([y0, y1])
+    else:
+        # Channeled Sequential Counter AMO (Sinz, 2005): O(n^2) variables and clauses.
+        # Indicator x(v, i) for p(v) = i:
+        #   i = 0     -> +y_{v,0}
+        #   i = n - 1 -> -y_{v,n-2}
+        #   1..n-2    -> fresh variable x_{v,i} with [y_{v,i-1}, -y_{v,i}, x_{v,i}]
+        next_var = n * (n - 1) + 1
+        x_base = next_var
+        n_mid = n - 2
+        next_var += n * n_mid
+        s_base = next_var
 
-    # Forbid two vertices occupying the same position i.
-    collision_clauses: list[list[int]] = []
-    append_collision = collision_clauses.append
-    for idx, (u, v) in enumerate(combinations(graph.vertices, 2)):
-        if deadline is not None and (idx & 255) == 0 and perf_counter() >= deadline:
-            raise TimeoutError("CNF build deadline reached")
-        diff_u = diff_table[u]
-        diff_v = diff_table[v]
+        append_clause = clauses.append
+        for v in range(n):
+            if deadline is not None and (v & 63) == 0 and perf_counter() >= deadline:
+                raise TimeoutError("CNF build deadline reached")
+            y_v0 = 1 + v * (n - 1)
+            x_v_off = x_base + v * n_mid - 1
+            for i in range(1, n - 1):
+                append_clause([y_v0 + i - 1, -(y_v0 + i), x_v_off + i])
+
         for i in range(n):
-            append_collision(diff_u[i] + diff_v[i])
-    clauses.extend(collision_clauses)
-    del collision_clauses
+            if deadline is not None and (i & 31) == 0 and perf_counter() >= deadline:
+                raise TimeoutError("CNF build deadline reached")
+            if i == 0:
+                x_lits = [1 + v * (n - 1) for v in range(n)]
+            elif i == n - 1:
+                x_lits = [-(1 + v * (n - 1) + (n - 2)) for v in range(n)]
+            else:
+                x_lits = [x_base + v * n_mid + (i - 1) for v in range(n)]
+
+            s_off = s_base + i * n_mid - 1  # s_{u,i} for u in 1..n-2
+            s1 = s_off + 1
+            x0 = x_lits[0]
+            x1 = x_lits[1]
+            append_clause([-x0, s1])
+            append_clause([-x1, s1])
+            append_clause([-x0, -x1])
+            for u in range(2, n - 1):
+                s_prev = s_off + (u - 1)
+                s_curr = s_off + u
+                xu = x_lits[u]
+                append_clause([-s_prev, s_curr])
+                append_clause([-xu, s_curr])
+                append_clause([-s_prev, -xu])
+            append_clause([-(s_off + (n - 2)), -x_lits[n - 1]])
 
     # Forbid edge endpoints placed at positions exceeding cyclic distance k.
     if k < n // 2 and graph.edges:
+        diff_table = _build_diff_table(n)
         edge_clauses: list[list[int]] = []
         append_edge = edge_clauses.append
         for idx, (u, v) in enumerate(graph.edges):

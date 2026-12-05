@@ -40,7 +40,14 @@ def decide(graph: Graph, encoding: str, k: int, time_limit_seconds: float) -> De
     deadline = perf_counter() + time_limit_seconds
     encoder = {"pairwise": pairwise, "order": order}[encoding]
     if time_limit_seconds == 0:
-        expected_vars = graph.n * graph.n if encoding == "pairwise" else graph.n * (graph.n - 1)
+        if encoding == "pairwise":
+            expected_vars = graph.n * graph.n
+        elif graph.n < 2:
+            expected_vars = 0
+        elif graph.n == 2:
+            expected_vars = 2
+        else:
+            expected_vars = 3 * graph.n * graph.n - 5 * graph.n
         return Decision("UNKNOWN", num_variables=expected_vars)
 
     build_started = perf_counter()
@@ -52,7 +59,7 @@ def decide(graph: Graph, encoding: str, k: int, time_limit_seconds: float) -> De
     if encoding == "pairwise":
         num_variables = graph.n * graph.n
     else:
-        num_variables = len(metadata["var_map"])
+        num_variables = metadata.get("num_variables", len(metadata["var_map"]))
     num_clauses = len(clauses)
 
     remaining = deadline - perf_counter()

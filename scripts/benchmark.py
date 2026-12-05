@@ -162,11 +162,15 @@ def estimate_sat_model_size(n: int, m: int, encoding: str) -> tuple[int, int]:
         variables = n * n
         clauses = n + 2 * n * (n * (n - 1) // 2) + m * n * n
     elif encoding == "order":
-        variables = n * (n - 1)
-        monotonicity = n * max(0, n - 2)
-        all_different = (n * (n - 1) // 2) * n
-        edge_distance = 2 * m * max(0, n - 1)
-        clauses = monotonicity + all_different + edge_distance
+        if n < 2:
+            variables = 0
+            clauses = 0
+        elif n == 2:
+            variables = 2
+            clauses = 2 + 2 * m
+        else:
+            variables = 3 * n * n - 5 * n
+            clauses = (5 * n * n - 9 * n) + 2 * m * (n - 1)
     else:
         raise ValueError(f"Unknown SAT encoding: {encoding}")
     return variables, clauses
