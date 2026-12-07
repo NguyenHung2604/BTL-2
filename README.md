@@ -1,126 +1,109 @@
-# Cyclic Bandwidth Minimization Problem
+# SAT Encodings for Cyclic Bandwidth Minimization Problem (CBMP)
 
-Tìm cách xếp các đỉnh của đồ thị lên một vòng sao cho khoảng cách vòng lớn nhất trên các cạnh là nhỏ nhất. Quy ước `labels[v]` là vị trí của đỉnh `v`.
+Dự án nghiên cứu và so sánh các phương pháp giải chính xác cho bài toán **Cyclic Bandwidth Minimization Problem (CBMP)**: tìm hoán vị $p: V \to \{0, \dots, n-1\}$ của đồ thị vô hướng đơn $G = (V, E)$ nhằm cực tiểu hóa
 
-| Thành viên | Phụ trách |
-|---|---|
-| Nguyễn Minh Hùng | SAT pairwise, bộ giải SAT chung, CP-SAT |
-| Nguyễn Minh Đức | SAT order, CPLEX CP |
-| Ninh Ngọc Hưng | Mô hình MIP, CPLEX MIP, Gurobi MIP, chuẩn hóa Harwell–Boeing, benchmark và biểu đồ |
+$$\max_{\{u, v\} \in E} d_n(p(u), p(v)), \quad d_n(i, j) = \min(|i - j|, n - |i - j|)$$
+
+(quy ước giá trị bằng $0$ khi $E = \emptyset$).
+
+- **Repository:** <https://github.com/NguyenHung2604/BTL-2/>
+- **Báo cáo hoàn chỉnh:** [`report/main.pdf`](report/main.pdf)
+
+## Thành viên và phân công
+
+| Thành viên | MSSV | Đóng góp | Phụ trách chính |
+| :--- | :---: | :---: | :--- |
+| **Nguyễn Minh Hùng** ★ | 24021496 | 40% | Trưởng nhóm; mã hóa Pairwise SAT và quy trình tìm kiếm SAT dùng chung; baseline OR-Tools CP-SAT (identity warm-start & upper bound); tổng hợp và chạy bộ benchmark 60 ma trận Harwell–Boeing; pipeline tự động sinh bảng/biểu đồ và kiểm toán dữ liệu; phân tích độ phức tạp & khả năng mở rộng; tích hợp báo cáo. |
+| **Nguyễn Minh Đức** | 24021416 | 30% | Phát triển và tối ưu mã hóa Order SAT (từ giải mã ngưỡng & incremental SAT ablation đến công thức $O(n^2 + mn)$ với ràng buộc khoảng ngưỡng cạnh và Channeled Sequential Counter AMO); chứng minh tính đúng đắn; baseline IBM CP Optimizer; phân tích hành vi SAT/UNSAT theo ngưỡng. |
+| **Ninh Ngọc Hưng** | 24021504 | 30% | Mô hình MIP dùng chung (IBM CPLEX MIP & Gurobi MIP); chuẩn hóa đồ thị Harwell–Boeing, bộ kiểm định nghiệm độc lập (`validator.py`) và kiểm tra vét cạn đồ thị nhỏ; hạ tầng benchmark runner (process-tree timeout, trivial-bound closure, license probes) và phân tích kích thước mô hình baseline. |
+
+## Các phương pháp cài đặt
+
+1. **Pairwise SAT (`sat_pairwise`)**: $n^2$ biến, $n + 2n\binom{n}{2} + mn(n - \min(n, 2K+1)) = O(n^3 + mn^2)$ mệnh đề, giải bằng Glucose3.
+2. **Order SAT (`sat_order`)**: $3n^2 - 5n$ biến và $5n^2 - 9n + 2m(n - K - 1) = O(n^2 + mn)$ mệnh đề nhờ kết hợp ràng buộc khoảng ngưỡng cho cạnh ($O(mn)$) và Channeled Sequential Counter AMO của Sinz ($O(n^2)$), giải bằng Glucose3.
+3. **OR-Tools CP-SAT (`cp_sat`)**: mô hình CP với `AllDifferent`, chặn trên $B_{\text{id}}$ và solution hint là hoán vị đơn vị.
+4. **IBM CP Optimizer (`cplex_cp`)**: mô hình CP với `AllDifferent`, chặn trên $B_{\text{id}}$ và fallback là hoán vị đơn vị.
+5. **IBM CPLEX MIP (`cplex_mip`)** và **Gurobi MIP (`gurobi_mip`)**: mô hình MIP dùng chung ($n^2 + 1$ biến, $2n + |E|n^2$ ràng buộc).
+
+Mọi nghiệm trả về đều được kiểm định độc lập qua [`src/cbmp/validator.py`](src/cbmp/validator.py). `TIMEOUT`/`UNKNOWN` không bao giờ được coi là `UNSAT`, và chỉ ghi nhận `OPTIMAL` khi có chứng minh `UNSAT` tại $B - 1$ hoặc $B$ bằng cận dưới.
+
+## Cấu trúc thư mục
+
+```text
+├── configs/                 # Cấu hình benchmark (30s Harwell-Boeing 60, 300s SAT, smoke)
+├── data/
+│   ├── harwell_boeing_60_manifest.csv   # Manifest 60 ma trận (58 đồ thị phân biệt, 9 <= n <= 5,005)
+│   ├── benchmarks/                      # Đồ thị đã chuẩn hóa (JSON) và dữ liệu gốc
+│   └── toy/                             # Đồ thị nhỏ kiểm chứng (path5, cycle6, scrambled_path8)
+├── report/
+│   ├── main.tex / main.pdf              # Bản thảo LaTeX và PDF báo cáo (12 trang)
+│   ├── sections/                        # Các mục báo cáo và bảng LaTeX sinh tự động
+│   └── figures/                         # Biểu đồ PDF
+├── results/
+│   └── raw/                             # Log JSONL gốc của toàn bộ thí nghiệm (v3 30s, 300s, 60s)
+├── scripts/                 # Script chạy đơn lẻ, benchmark, kiểm toán dữ liệu và sinh báo cáo
+├── src/
+│   ├── cbmp/                # Encodings, solvers, models, graph normalization, validator
+│   └── core/                # Shared SAT search & CP-SAT
+└── tests/                   # Kiểm thử đơn vị và kiểm chứng vét cạn trên đồ thị nhỏ (n <= 7)
+```
 
 ## Cài đặt và kiểm thử
 
-Chạy từ gốc repo với Python 3.10 trở lên. Ví dụ trên PowerShell:
+Yêu cầu Python 3.10+ (thực nghiệm chạy trên Python 3.12.3). Từ thư mục gốc của repo (PowerShell):
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -e ".[dev]"
+.\.venv\Scripts\python -m pip install -e ".[dev,engines,plots]"
 .\.venv\Scripts\python -m pytest -q
 ```
 
-## Chạy phần ngày 1–3
-
-Hai encoding dùng Glucose3. Tham số `--k` kiểm tra có hoán vị đạt bandwidth ≤ K hay không. Với `cycle6`, cả hai encoding cho SAT ở K=1 và UNSAT ở K=0. Khi bỏ `--k`, bộ giải tìm bandwidth tối ưu dưới ngân sách chung.
+Kiểm tra các solver baseline đã sẵn sàng:
 
 ```powershell
-.\.venv\Scripts\python scripts/solve.py data/toy/cycle6.json --method sat_pairwise --k 1 --time-limit-seconds 10
-.\.venv\Scripts\python scripts/solve.py data/toy/cycle6.json --method sat_order --k 0 --time-limit-seconds 10
-.\.venv\Scripts\python scripts/prepare_harwell_boeing.py data/benchmarks/harwell_boeing/raw/bcsstk01.mtx.gz data/benchmarks/harwell_boeing/graphs/bcsstk01.json
-```
-
-Pairwise dùng biến gán đỉnh–vị trí, mỗi hàng đúng một và mỗi cột tối đa một. Order dùng chuỗi biến ngưỡng đơn điệu cho từng đỉnh. Điểm chuyển từ sai sang đúng xác định vị trí, với quy ước ngưỡng cuối luôn đúng. Mỗi cặp đỉnh phải khác vị trí. Cả hai encoding cấm mọi cặp vị trí của hai đầu cạnh có khoảng cách vòng vượt K. Bộ test so từng K với vét cạn trên đồ thị tối đa 8 đỉnh và kiểm tra các nhãn trả về bằng validator.
-
-## Kiểm tra các engine
-
-Nhóm phụ thuộc `engines` cài các Python API. CPLEX CP cần thêm chương trình `cpoptimizer` trên PATH. Cấu hình Gurobi 13.x khớp với cài đặt đã chạy thử trên máy nhóm.
-
-```powershell
-.\.venv\Scripts\python -m pip install -e ".[dev,engines]"
 foreach ($engine in 'cp_sat','cplex_cp','cplex_mip','gurobi_mip') {
     .\.venv\Scripts\python scripts/check_engines.py $engine
 }
-.\.venv\Scripts\python scripts/solve.py data/toy/cycle6.json --method gurobi_mip --time-limit-seconds 10
 ```
 
-Batch tại commit 9df7be6 có 18 lượt trong `results/raw/six_method_benchmark.jsonl`. Smoke ban đầu có 12 lượt trong `results/raw/six_method_smoke.jsonl`; smoke mới trên máy Windows được lưu riêng ở `results/raw/six_method_smoke_fresh.jsonl` (10 `OPTIMAL`, 2 CPLEX CP lỗi do không tìm thấy `cpoptimizer` trên PATH). Lỗi thiếu executable không có nghĩa graph vô nghiệm. Runner ghi JSONL và tiếp tục các lượt còn thiếu khi chạy lại cùng cấu hình.
+> Lưu ý: IBM CP Optimizer và CPLEX MIP yêu cầu bản cài đặt đầy đủ IBM ILOG CPLEX Optimization Studio (có `cpoptimizer` trên `PATH`); Gurobi MIP yêu cầu academic/full license.
 
-~~~powershell
-.\.venv\Scripts\python scripts/benchmark.py --config configs/smoke.json
-.\.venv\Scripts\python scripts/benchmark.py --config configs/mip_smoke.json --no-resume
-.\.venv\Scripts\python scripts/benchmark.py --config configs/benchmark.json --dry-run
-.\.venv\Scripts\python scripts/benchmark.py --config configs/mip_pilot.json --dry-run
-~~~
+## Chạy thử và tái lập thực nghiệm
 
-Để tái hiện pilot sáu phương pháp có giới hạn 1 GiB trên Windows và thí nghiệm symmetry/incremental:
-
-~~~powershell
-.\.venv\Scripts\python -m pip install -e ".[windows-memory]"
-.\.venv\Scripts\python scripts/benchmark.py --config configs/benchmark_day8_pilot.json --windows-job-memory-mib 1024
-.\.venv\Scripts\python scripts/sat_ablation.py --output results/raw/week8_ablation.jsonl
-~~~
-
-Giới hạn Windows áp cho tổng bộ nhớ cam kết của runner và các tiến trình con. Cấu hình chính dùng 300 giây cho mỗi phương pháp trên mỗi đồ thị. Các batch mới ghi vào `results/raw/`.
-
-`mip_smoke.json` kiểm tra riêng hai adapter MIP trên hai đồ thị toy; `mip_pilot.json` kiểm tra edition/license trên các ma trận Harwell–Boeing.
-
-## Sinh bảng và hình
-
-Cài thêm dependency hình bằng:
-
-~~~powershell
-.\.venv\Scripts\python -m pip install -e ".[plots]"
-.\.venv\Scripts\python scripts/plot_results.py --input results/mip_pilot.jsonl --manifest data/manifest.csv --output-dir results/mip_pilot_summary
-~~~
-
-Để xuất bảng sáu phương pháp trực tiếp vào báo cáo sau một batch:
-
-~~~powershell
-.\.venv\Scripts\python scripts/plot_results.py --input results/summary/report_audit/main_latest.jsonl --output-dir results/summary/week8_main --verify-runs --tex-outcomes report/sections/six_method_table.tex
-~~~
-
-Script giữ nguyên các trạng thái lỗi/timeout và chỉ vẽ so sánh khi log có đủ dữ liệu; `--check-only` chỉ sinh bảng CSV, không cần `cnsplots`.
-## Kết quả và khả năng tái lập
-
-Snapshot hiện có 3 đồ thị đã xác minh trong `data/manifest.csv` (JGL009, BCSSTK01, BP 400), không phải toàn bộ 28 ứng viên trong candidate list. Batch sáu phương pháp gồm 18 lượt nằm tại `results/raw/six_method_benchmark.jsonl`; smoke ban đầu gồm 12 lượt tại `results/raw/six_method_smoke.jsonl`, smoke mới gồm 12 lượt tại `results/raw/six_method_smoke_fresh.jsonl`. Mỗi lượt benchmark chính có ngân sách 300 giây, một luồng. Log giữ riêng `status` và `termination_reason`: timeout, license error và preflight size guard không được xem là cùng một loại kết quả.
-
-Để kiểm tra witness, cập nhật lower bound độc lập, CSV và bảng LaTeX từ log:
+### 1. Giải một đồ thị đơn lẻ
 
 ```powershell
-.\.venv\Scripts\python scripts/plot_results.py --input results/summary/report_audit/main_latest.jsonl --manifest data/manifest.csv --output-dir results/summary/week8_main --verify-runs --tex-outcomes report/sections/six_method_table.tex --check-only
+.\.venv\Scripts\python scripts/solve.py data/toy/cycle6.json --method sat_order --k 1 --time-limit-seconds 10
+.\.venv\Scripts\python scripts/solve.py data/toy/scrambled_path8.json --method sat_order --time-limit-seconds 10
+.\.venv\Scripts\python scripts/solve.py data/toy/scrambled_path8.json --method cp_sat --time-limit-seconds 10
 ```
 
-`--check-only` không cần `cnsplots`; để tái sinh hình, cài `.[plots]` và bỏ `--check-only`. Xem `HANDOFF_NINH_HUNG.md` để biết kết quả kiểm chứng, giới hạn license/môi trường, và cách diễn giải các batch.
-
-Lưu ý: không tự động thay `report/main.pdf` trong quá trình kiểm tra dữ liệu/checksum. Dùng bản PDF đã được nhóm chốt sau khi trưởng nhóm xác nhận nội dung báo cáo.
-
-Các file quan trọng (manifest, graph JSON, raw benchmark/smoke logs, summary CSV, bảng LaTeX và PDF/hình báo cáo) có SHA-256 trong `CHECKSUMS.sha256`. Kiểm tra sau khi giải nén bằng:
+### 2. Chạy benchmark 60 ma trận Harwell–Boeing (30 giây / lượt)
 
 ```powershell
-Get-Content CHECKSUMS.sha256 | ForEach-Object { $p = ($_ -split '  ', 2); $actual = (Get-FileHash -Algorithm SHA256 $p[1]).Hash.ToLower(); if ($actual -ne $p[0]) { Write-Error "Checksum mismatch: $($p[1])" } }
+.\.venv\Scripts\python scripts/benchmark.py --config configs/harwell_boeing_60_six_methods_30s_v2.json
+.\.venv\Scripts\python scripts/benchmark.py --config configs/harwell_boeing_60_sat_order_sinz_30s.json
 ```
 
-## Reproduce the audited report
+### 3. Chạy so sánh SAT 300 giây trên `BCSSTK01` và `BCSPWR02`
 
-Run from the repository root with the project dependencies and the plots extra.
-The historical main JSONL contains two 18-row batches. The report script
-selects the complete batch at 9df7be6 and keeps all original records intact.
-Blank native status/bound fields in the BCSSTK01 ledger mean unrecorded.
-Stored adapter bounds and independently validated objectives have separate columns.
+```powershell
+.\.venv\Scripts\python scripts/benchmark.py --config configs/order_sinz_300s_rerun.json
+```
 
-~~~powershell
-python scripts/report_evidence.py
-python scripts/plot_results.py --input results/summary/report_audit/main_latest.jsonl --output-dir results/summary/report_audit/main --verify-runs --tex-outcomes report/sections/six_method_table.tex --check-only
-~~~
+### 4. Tái sinh bảng, biểu đồ và kiểm toán báo cáo
 
-The additional normalized matrices are indexed by data/manifest_supplement.csv.
-Use configs/supplement.json for the 18 sequential runs and
-configs/supplement_cp_retry.json for the three IBM CP Optimizer retries.
-For a new run, pass --output with a new JSONL path. The historical CP errors
-and the three successful retries are kept separately.
+Toàn bộ bảng và hình trong [`report/main.pdf`](report/main.pdf) được sinh trực tiếp từ các log lưu trữ trong `results/raw/` (chính là `results/raw/harwell_boeing_60_six_methods_30s_v3.jsonl` và các log 300s/60s liệt kê tại Appendix B):
 
-The separate 300-second SAT comparison on BCSPWR02 uses
-`configs/bcspwr02_final.json` and `results/raw/bcspwr02_final.jsonl`.
-From the repo root, use the benchmark runner with an unused output path
-to repeat the measurement. The report script reads the archived log.
+```powershell
+.\.venv\Scripts\python scripts/generate_hb60_report.py
+.\.venv\Scripts\python scripts/audit_hb60_v3.py
+```
 
-The original 18 main records remain in main_18.jsonl. The latest report view, main_latest.jsonl, uses the two matching 300-second CPLEX Studio runs and the three Gurobi rerun records. The supplement uses CPLEX Studio reruns on IBM32 and BCSPWR01 and Gurobi reruns on all three graphs at 10 seconds each.
+## Tóm tắt kết quả chính
+
+- **Giảm kích thước công thức SAT (BCSSTK01, $n=48, m=176$, 300 s):** Order SAT (Sinz AMO, $O(n^2+mn)$) giảm **92.3%** số mệnh đề tại $K=12$ so với Pairwise SAT (`23,408` vs `302,640`), giảm tổng thời gian build từ `3.390 s` xuống `0.328 s` (nhanh hơn 10.3×), và đạt nghiệm băng thông tối ưu `12`.
+- **Benchmark đồng nhất 30 giây trên 58 đồ thị Harwell–Boeing phân biệt ($9 \le n \le 5{,}005$, `v3`):**
+  - **Order SAT (Sinz AMO):** vượt qua ngưỡng giới hạn $10^6$ mệnh đề trên **21** đồ thị (tới $n=245$, 0 hard-kill), chứng minh **3** nghiệm tối ưu không tầm thường (+ 2 trivial closure) và cải thiện so với hoán vị đơn vị trên **9** đồ thị (so với 2 tối ưu và 8 cải thiện tới $n=72$ của Pairwise SAT).
+  - **MIP baselines:** Gurobi MIP cải thiện trên **7** đồ thị so với **3** của CPLEX MIP (0 tối ưu không tầm thường trong 30 s).
+  - **CP baselines:** không bị giới hạn kích thước trên cả 58 đồ thị; OR-Tools CP-SAT cải thiện trên **24** đồ thị (**3** tối ưu không tầm thường, tới $n=1{,}104$) và IBM CP Optimizer cải thiện trên **44** đồ thị (**4** tối ưu không tầm thường, tới $n=2{,}003$).

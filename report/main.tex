@@ -80,9 +80,10 @@ Cyclic bandwidth \sep SAT encoding \sep graph labeling \sep constraint programmi
 
 \textbf{Nguyen Minh Hung (40\%)} led the project, developed the pairwise SAT
 encoding and the shared SAT search procedure, and implemented the OR-Tools
-CP-SAT baseline with identity warm-start hinting and upper bounding. He built
-the automated report-generation pipeline for tables and figures, conducted the
-cross-method scalability and complexity analysis, and integrated the final
+CP-SAT baseline with identity warm-start hinting and upper bounding. He
+assembled and executed the 60-matrix Harwell--Boeing benchmark suite, built
+the automated report-generation and data-audit pipeline, conducted the
+cross-method complexity and scalability analysis, and integrated the final
 manuscript.
 
 \textbf{Nguyen Minh Duc (30\%)} developed and optimized the order SAT encoding
@@ -94,10 +95,10 @@ thresholds.
 
 \textbf{Ninh Ngoc Hung (30\%)} developed the shared mixed-integer programming
 formulation and its IBM CPLEX MIP and Gurobi implementations. He prepared the
-60-matrix Harwell--Boeing graph normalization and independent solution
-validator, maintained the benchmark runner (including process-tree timeouts,
-trivial-bound closure, and solver license probes), and executed the data-audit
-checks and baseline model-size analysis.
+Harwell--Boeing graph normalization, built the independent solution validator
+and small-graph exhaustive checks, and maintained the benchmark runner
+infrastructure (process-tree timeouts, trivial-bound closure, and solver
+license probes) alongside the baseline model-size analysis.
 
 \section*{Data availability}
 Code, manifests, and raw JSONL logs are archived at \url{https://github.com/NguyenHung2604/BTL-2/}.
@@ -144,4 +145,7 @@ Log file & Commit & Budget & Used in \\
 \setlength{\bibsep}{0pt plus 0.5pt}
 \bibliographystyle{cas-model2-names}
 \bibliography{references}
+
+\medskip
+\noindent\textbf{Source code repository:} \url{https://github.com/NguyenHung2604/BTL-2/}
 \end{document}
