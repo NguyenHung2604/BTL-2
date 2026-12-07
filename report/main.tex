@@ -79,29 +79,25 @@ Cyclic bandwidth \sep SAT encoding \sep graph labeling \sep constraint programmi
 \section*{Author contributions}
 
 \textbf{Nguyen Minh Hung (40\%)} led the project, developed the pairwise SAT
-encoding and the shared SAT search procedure, and enhanced the OR-Tools CP-SAT
-baseline with identity warm-start hinting and upper bounding. He redesigned
-and optimized the order SAT encoding to $O(n^2+mn)$ clauses (replacing
-$O(mn^2)$ pointwise edge exclusion with $O(mn)$ threshold-interval constraints
-and replacing $O(n^3)$ pairwise all-different clauses with Channeled
-Sequential Counter AMO), updating the complexity analysis and proof. He also
-assembled and executed the 60-matrix (58 distinct-graph) Harwell--Boeing
-benchmark, upgraded the runner (hard process-tree timeout, uniform
-trivial-bound closure before guards, and academic-license preflight probes
-for Gurobi, CPLEX MIP, and CP Optimizer), built the automated report-generation
-and data-audit pipeline, analyzed scalability, and integrated the final paper.
+encoding and the shared SAT search procedure, and implemented the OR-Tools
+CP-SAT baseline with identity warm-start hinting and upper bounding. He built
+the automated report-generation pipeline for tables and figures, conducted the
+cross-method scalability and complexity analysis, and integrated the final
+manuscript.
 
-\textbf{Nguyen Minh Duc (30\%)} developed the initial order SAT encoding,
-threshold decoder, and incremental SAT ablation, wrote the initial correctness
-proof, and implemented the IBM CP Optimizer baseline. He analyzed SAT and
-UNSAT outcomes across bandwidth thresholds and compared rebuilding the solver
-at each threshold with incremental SAT solving.
+\textbf{Nguyen Minh Duc (30\%)} developed and optimized the order SAT encoding
+(from threshold decoding and incremental SAT ablation to the $O(n^2+mn)$
+formulation combining threshold-interval edge constraints with Channeled
+Sequential Counter AMO), authored the correctness proof, and implemented the
+IBM CP Optimizer baseline. He also analyzed SAT/UNSAT behavior across bandwidth
+thresholds.
 
 \textbf{Ninh Ngoc Hung (30\%)} developed the shared mixed-integer programming
-model and its IBM CPLEX MIP and Gurobi implementations. He prepared the
-initial Harwell--Boeing graph normalization, developed the independent
-solution validator and small-graph exhaustive checks, and built the initial
-benchmark runner and baseline model-size analysis.
+formulation and its IBM CPLEX MIP and Gurobi implementations. He prepared the
+60-matrix Harwell--Boeing graph normalization and independent solution
+validator, maintained the benchmark runner (including process-tree timeouts,
+trivial-bound closure, and solver license probes), and executed the data-audit
+checks and baseline model-size analysis.
 
 \section*{Data availability}
 Code, manifests, and raw JSONL logs are archived at \url{https://github.com/NguyenHung2604/BTL-2/}.
