@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from time import perf_counter
 from typing import TypedDict
 
-from ..graph import Graph
+from ..graph import Graph, symmetry_anchors
 
 
 class OrderMetadata(TypedDict):
@@ -58,7 +58,13 @@ def _append_directed_distance_clauses(
             append([y_ak, -(base_a + i), y_b_lo])
 
 
-def build(graph: Graph, k: int, *, deadline: float | None = None) -> tuple[list[list[int]], OrderMetadata]:
+def build(
+    graph: Graph,
+    k: int,
+    *,
+    deadline: float | None = None,
+    use_symmetry_breaking: bool = True,
+) -> tuple[list[list[int]], OrderMetadata]:
     """Monotone chains select one position. Forbid collisions (Sinz AMO) and distant edge pairs."""
     n = graph.n
     if deadline is not None and perf_counter() >= deadline:
@@ -147,6 +153,13 @@ def build(graph: Graph, k: int, *, deadline: float | None = None) -> tuple[list[
             _append_directed_distance_clauses(u, v, n, k, diff_table[u], append_edge)
             _append_directed_distance_clauses(v, u, n, k, diff_table[v], append_edge)
         clauses.extend(edge_clauses)
+
+    if use_symmetry_breaking:
+        v_star, u_star = symmetry_anchors(n, graph.edges)
+        if v_star is not None:
+            clauses.append([threshold(v_star, 0, n)])
+        if u_star is not None and n >= 3:
+            clauses.append([threshold(u_star, n // 2, n)])
 
     return clauses, metadata
 

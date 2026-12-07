@@ -33,7 +33,14 @@ def _solver_version() -> str:
         return "Glucose3 (python-sat version unavailable)"
 
 
-def decide(graph: Graph, encoding: str, k: int, time_limit_seconds: float) -> Decision:
+def decide(
+    graph: Graph,
+    encoding: str,
+    k: int,
+    time_limit_seconds: float,
+    *,
+    use_symmetry_breaking: bool = True,
+) -> Decision:
     """Solve one threshold. UNKNOWN means the total threshold budget expired."""
     if not isfinite(time_limit_seconds) or time_limit_seconds < 0:
         raise ValueError("Expected a finite nonnegative budget")
@@ -52,7 +59,9 @@ def decide(graph: Graph, encoding: str, k: int, time_limit_seconds: float) -> De
 
     build_started = perf_counter()
     try:
-        clauses, metadata = encoder.build(graph, k, deadline=deadline)
+        clauses, metadata = encoder.build(
+            graph, k, deadline=deadline, use_symmetry_breaking=use_symmetry_breaking
+        )
     except TimeoutError:
         return Decision("UNKNOWN", build_time=perf_counter() - build_started)
     build_time = perf_counter() - build_started
@@ -114,6 +123,8 @@ def solve(
     graph: Graph,
     encoding: Literal["pairwise", "order"],
     time_limit_seconds: float,
+    *,
+    use_symmetry_breaking: bool = True,
 ) -> SolveResult:
     """Tighten a validated upper bound under one total wall-clock budget."""
     if not isfinite(time_limit_seconds) or time_limit_seconds < 0:
@@ -137,7 +148,13 @@ def solve(
     while best > lower:
         remaining = max(0.0, time_limit_seconds - (perf_counter() - start))
         threshold = best - 1
-        answer = decide(graph, encoding, threshold, remaining)
+        answer = decide(
+            graph,
+            encoding,
+            threshold,
+            remaining,
+            use_symmetry_breaking=use_symmetry_breaking,
+        )
         build_time += answer.build_time
         solve_time += answer.solve_time
         num_variables = max(num_variables, answer.num_variables)

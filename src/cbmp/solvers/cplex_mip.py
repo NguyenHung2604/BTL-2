@@ -6,7 +6,7 @@ from time import perf_counter
 from typing import Any, Dict, Optional
 
 from ..models.mip import MIPFormulation
-from ..graph import Graph
+from ..graph import Graph, symmetry_anchors
 from ..result import SolveResult
 from ..validator import validated_bandwidth
 
@@ -77,6 +77,7 @@ def solve_cplex(
     time_limit: Optional[float] = None,
     threads: int = 1,
     output_flag: bool = False,
+    use_symmetry_breaking: bool = True,
 ) -> Dict[str, Any]:
     """
     Solve a CBMP instance using CPLEX and the shared MIP formulation.
@@ -145,11 +146,23 @@ def solve_cplex(
                 variable_names.append(f"x_{v}_{i}")
         variable_names.append("K")
 
+        lb = [0.0] * (num_x + 1)
+        ub = [1.0] * num_x + [float(formulation.max_bandwidth)]
+        if use_symmetry_breaking and n >= 2:
+            v_star, u_star = symmetry_anchors(n, formulation.edges)
+            if v_star is not None:
+                lb[v_star * n] = 1.0
+                for i in range(1, n):
+                    ub[v_star * n + i] = 0.0
+            if u_star is not None and n >= 3:
+                for i in range(n // 2 + 1, n):
+                    ub[u_star * n + i] = 0.0
+
         check_deadline()
         model.variables.add(
             obj=[0.0] * num_x + [1.0],
-            lb=[0.0] * (num_x + 1),
-            ub=[1.0] * num_x + [float(formulation.max_bandwidth)],
+            lb=lb,
+            ub=ub,
             types="B" * num_x + "I",
             names=variable_names,
         )
@@ -323,13 +336,22 @@ def solve_cplex(
     return result
 
 
-def solve(graph: Graph, time_limit_seconds: float) -> SolveResult:
+def solve(
+    graph: Graph,
+    time_limit_seconds: float,
+    *,
+    use_symmetry_breaking: bool = True,
+) -> SolveResult:
     """Run cplex MIP through the Graph-based CLI interface."""
     if not math.isfinite(time_limit_seconds) or time_limit_seconds < 0:
         raise ValueError("Expected a finite nonnegative budget")
     if time_limit_seconds == 0:
         return SolveResult(graph.name, "cplex_mip", "NO_SOLUTION", "timeout", 0)
-    record = solve_cplex(MIPFormulation(graph.n, graph.edges), time_limit=time_limit_seconds)
+    record = solve_cplex(
+        MIPFormulation(graph.n, graph.edges),
+        time_limit=time_limit_seconds,
+        use_symmetry_breaking=use_symmetry_breaking,
+    )
     bound = record["lower_bound"]
     return SolveResult(graph.name, record["method"], record["status"], record["termination_reason"],
                        record["total_time"], record["labeling"], record["incumbent"],

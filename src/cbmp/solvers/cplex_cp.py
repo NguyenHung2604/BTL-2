@@ -7,7 +7,7 @@ from pathlib import Path
 from shutil import which
 from docplex.cp.model import CpoModel
 
-from ..graph import Graph
+from ..graph import Graph, canonical_identity_labeling, symmetry_anchors
 from ..result import SolveResult
 from ..validator import validated_bandwidth
 
@@ -107,13 +107,24 @@ def check_cp_optimizer_license() -> dict:
 #     return result
 
 
-def solve(graph: Graph, time_limit_seconds: float, *, seed=0, threads=1) -> SolveResult:
+def solve(
+    graph: Graph,
+    time_limit_seconds: float,
+    *,
+    seed=0,
+    threads=1,
+    use_symmetry_breaking: bool = True,
+) -> SolveResult:
     """Keep a validated upper bound and charge model building to the deadline."""
     start = perf_counter()
     if not isfinite(time_limit_seconds) or time_limit_seconds < 0 or threads < 1:
         raise ValueError("Expected a nonnegative finite budget and positive thread count")
     deadline = start + time_limit_seconds
-    labels = list(graph.vertices)
+    labels = (
+        canonical_identity_labeling(graph.n, graph.edges)
+        if use_symmetry_breaking
+        else list(graph.vertices)
+    )
     best = validated_bandwidth(graph.n, graph.edges, labels)
     degrees = [0] * graph.n
     for u, v in graph.edges:
@@ -124,7 +135,15 @@ def solve(graph: Graph, time_limit_seconds: float, *, seed=0, threads=1) -> Solv
                          labels, best, lower)
     if graph.edges and perf_counter() < deadline:
         model = CpoModel(name="CBMP_CP")
-        positions = [model.integer_var(0, graph.n - 1, name=f"p_{u}") for u in graph.vertices]
+        v_star, u_star = symmetry_anchors(graph.n, graph.edges) if use_symmetry_breaking else (None, None)
+        positions = []
+        for u in graph.vertices:
+            if v_star is not None and u == v_star:
+                positions.append(model.integer_var(0, 0, name=f"p_{u}"))
+            elif u_star is not None and graph.n >= 3 and u == u_star:
+                positions.append(model.integer_var(0, graph.n // 2, name=f"p_{u}"))
+            else:
+                positions.append(model.integer_var(0, graph.n - 1, name=f"p_{u}"))
         model.add(model.all_diff(positions))
         bound = model.integer_var(lower, best, name="bandwidth")
         model.add(model.minimize(bound))
@@ -167,10 +186,25 @@ def solve(graph: Graph, time_limit_seconds: float, *, seed=0, threads=1) -> Solv
     return result
 
 
-def solve_cplex_cp(graph_id, n, edges, config=None, seed=0, wall_budget=60.0, threads=1):
+def solve_cplex_cp(
+    graph_id,
+    n,
+    edges,
+    config=None,
+    seed=0,
+    wall_budget=60.0,
+    threads=1,
+    use_symmetry_breaking: bool = True,
+):
     """Project-wide record interface; solve() also serves existing Graph callers."""
     graph = Graph(graph_id, n, tuple(edges))
-    result = solve(graph, wall_budget, seed=seed, threads=threads)
+    result = solve(
+        graph,
+        wall_budget,
+        seed=seed,
+        threads=threads,
+        use_symmetry_breaking=use_symmetry_breaking,
+    )
     return dict(graph_id=graph_id, method=result.method, encoding="integer_position",
                 solver_version=result.solver_version, status=result.status,
                 incumbent=result.bandwidth, lower_bound=result.lower_bound,

@@ -5,7 +5,7 @@ from time import perf_counter
 from typing import Any, Dict, Optional
 
 from ..models.mip import MIPFormulation
-from ..graph import Graph
+from ..graph import Graph, symmetry_anchors
 from ..result import SolveResult
 from ..validator import validated_bandwidth
 
@@ -69,6 +69,7 @@ def solve_gurobi(
     time_limit: Optional[float] = None,
     threads: int = 1,
     output_flag: bool = False,
+    use_symmetry_breaking: bool = True,
 ) -> Dict[str, Any]:
     """
     Solve a CBMP instance using Gurobi and the shared MIP formulation.
@@ -129,6 +130,15 @@ def solve_gurobi(
         # Binary assignment variables:
         # x[v, i] = 1 iff vertex v receives position i.
         x = model.addVars(n, n, vtype=GRB.BINARY, name="x")
+        if use_symmetry_breaking and n >= 2:
+            v_star, u_star = symmetry_anchors(n, formulation.edges)
+            if v_star is not None:
+                x[v_star, 0].LB = 1.0
+                for i in range(1, n):
+                    x[v_star, i].UB = 0.0
+            if u_star is not None and n >= 3:
+                for i in range(n // 2 + 1, n):
+                    x[u_star, i].UB = 0.0
         check_deadline()
 
         # Integer objective variable.
@@ -288,13 +298,22 @@ def solve_gurobi(
     return result
 
 
-def solve(graph: Graph, time_limit_seconds: float) -> SolveResult:
+def solve(
+    graph: Graph,
+    time_limit_seconds: float,
+    *,
+    use_symmetry_breaking: bool = True,
+) -> SolveResult:
     """Run gurobi MIP through the Graph-based CLI interface."""
     if not math.isfinite(time_limit_seconds) or time_limit_seconds < 0:
         raise ValueError("Expected a finite nonnegative budget")
     if time_limit_seconds == 0:
         return SolveResult(graph.name, "gurobi_mip", "NO_SOLUTION", "timeout", 0)
-    record = solve_gurobi(MIPFormulation(graph.n, graph.edges), time_limit=time_limit_seconds)
+    record = solve_gurobi(
+        MIPFormulation(graph.n, graph.edges),
+        time_limit=time_limit_seconds,
+        use_symmetry_breaking=use_symmetry_breaking,
+    )
     bound = record["lower_bound"]
     return SolveResult(graph.name, record["method"], record["status"], record["termination_reason"],
                        record["total_time"], record["labeling"], record["incumbent"],

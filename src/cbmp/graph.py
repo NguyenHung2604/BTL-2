@@ -35,3 +35,43 @@ def load_graph(path: str | Path) -> Graph:
             raise ValueError(f"Self-loop in simple graph: {edge!r}")
         normalized.add((min(u, v), max(u, v)))
     return Graph(name, n, tuple(sorted(normalized)))
+
+
+def symmetry_anchors(
+    n: int, edges: tuple[tuple[int, int], ...] | list[tuple[int, int]]
+) -> tuple[int | None, int | None]:
+    """Select dihedral symmetry-breaking anchors (v_star, u_star).
+
+    v_star has maximum degree (tie-break: smallest vertex index) and is fixed at
+    position 0. If v_star has at least one neighbor, u_star is its highest-degree
+    neighbor (tie-break: smallest vertex index) constrained to position <= n // 2.
+    """
+    if n < 2:
+        return None, None
+    degrees = [0] * n
+    adj: list[list[int]] = [[] for _ in range(n)]
+    for u, v in edges:
+        degrees[u] += 1
+        degrees[v] += 1
+        adj[u].append(v)
+        adj[v].append(u)
+    v_star = max(range(n), key=lambda v: (degrees[v], -v))
+    if not adj[v_star]:
+        return v_star, None
+    u_star = max(adj[v_star], key=lambda u: (degrees[u], -u))
+    return v_star, u_star
+
+
+def canonical_identity_labeling(
+    n: int, edges: tuple[tuple[int, int], ...] | list[tuple[int, int]]
+) -> list[int]:
+    """Rotate/reflect the identity layout to satisfy symmetry breaking with unchanged bandwidth."""
+    if n <= 0:
+        return []
+    v_star, u_star = symmetry_anchors(n, edges)
+    if v_star is None:
+        return list(range(n))
+    labels = [(v - v_star) % n for v in range(n)]
+    if u_star is not None and n >= 3 and labels[u_star] > n // 2:
+        labels = [(n - pos) % n for pos in labels]
+    return labels

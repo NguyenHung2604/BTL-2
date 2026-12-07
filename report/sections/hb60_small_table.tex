@@ -1,17 +1,17 @@
 \begin{table}[pos=htbp]\centering\scriptsize
-\caption{Detailed six-method results (v3, 30-second budget; Order SAT uses Sinz AMO) on all 12 Harwell--Boeing graphs with $n \le 112$. \emph{Id.} is the identity-permutation bandwidth. Bold entries are proven optima; \textsuperscript{\textdagger} marks trivial bound closures ($\lceil\Delta/2\rceil = B_{\text{id}}$ or $\lfloor n/2\rfloor$). Intervals give $[\text{LB}, \text{UB}]$ at timeout, where LB is the degree bound $\lceil\Delta(G)/2\rceil$ except for CP Optimizer on \texttt{dwt\_59} (LB 4) and \texttt{dwt\_72} (LB 3).}
+\caption{Detailed six-method results (v4, 30-second budget, dihedral symmetry breaking across all six methods; Order SAT uses Sinz AMO) on all 12 Harwell--Boeing graphs with $n \le 112$. \emph{Id.} is the identity-permutation bandwidth. Bold entries are proven optima; \textsuperscript{\textdagger} marks trivial bound closures ($\lceil\Delta/2\rceil = B_{\text{id}}$ or $\lfloor n/2\rfloor$). Intervals give $[\text{LB}, \text{UB}]$ at timeout, where LB is the degree bound $\lceil\Delta(G)/2\rceil$ except for Gurobi MIP on \texttt{ibm32} (LB 7) and CP Optimizer on \texttt{bcspwr02} (LB 6), \texttt{dwt\_59} (LB 4), and \texttt{dwt\_72} (LB 4).}
 \label{tab:hb60-small}\setlength{\tabcolsep}{2.8pt}\begin{tabular}{lrrrcccccc}\hline
 Instance & $n$ & $m$ & Id. & Pairwise SAT & Order SAT & CP-SAT & CP Optimizer & CPLEX MIP & Gurobi MIP\\\hline
 \texttt{jgl009} & 9 & 32 & 4 & \textbf{4}\textsuperscript{\textdagger} & \textbf{4}\textsuperscript{\textdagger} & \textbf{4}\textsuperscript{\textdagger} & \textbf{4}\textsuperscript{\textdagger} & \textbf{4}\textsuperscript{\textdagger} & \textbf{4}\textsuperscript{\textdagger}\\
-\texttt{pores\_1} & 30 & 103 & 11 & [5, 7] & \textbf{7} & \textbf{7} & \textbf{7} & [5, 11] & [5, 8]\\
-\texttt{ibm32} & 32 & 90 & 15 & [6, 9] & [6, 9] & [6, 9] & [6, 9] & [6, 11] & [6, 10]\\
-\texttt{bcspwr01} & 39 & 46 & 17 & \textbf{4} & \textbf{4} & \textbf{4} & \textbf{4} & [3, 10] & [3, 6]\\
-\texttt{bcsstk01} & 48 & 176 & 24 & [6, 13] & [6, 14] & [6, 12] & [6, 12] & [6, 24] & [6, 17]\\
-\texttt{bcspwr02} & 49 & 59 & 24 & [3, 7] & [3, 7] & [3, 7] & [3, 7] & [3, 23] & [3, 8]\\
-\texttt{dwt\_59} & 59 & 104 & 25 & [3, 6] & [3, 6] & [3, 6] & [4, 6] & [3, 29] & [3, 16]\\
+\texttt{pores\_1} & 30 & 103 & 11 & \textbf{7} & \textbf{7} & \textbf{7} & \textbf{7} & [5, 10] & \textbf{7}\\
+\texttt{ibm32} & 32 & 90 & 15 & [6, 9] & [6, 9] & \textbf{9} & [6, 9] & [6, 11] & [7, 9]\\
+\texttt{bcspwr01} & 39 & 46 & 17 & \textbf{4} & \textbf{4} & \textbf{4} & \textbf{4} & [3, 6] & \textbf{4}\\
+\texttt{bcsstk01} & 48 & 176 & 24 & [6, 13] & [6, 13] & \textbf{12} & [6, 12] & [6, 23] & [6, 18]\\
+\texttt{bcspwr02} & 49 & 59 & 24 & [3, 7] & [3, 7] & \textbf{7} & [6, 7] & [3, 11] & [3, 8]\\
+\texttt{dwt\_59} & 59 & 104 & 25 & \textbf{6} & \textbf{6} & \textbf{6} & [4, 6] & [3, 28] & [3, 13]\\
 \texttt{dwt\_66} & 66 & 127 & 30 & \textbf{3} & \textbf{3} & \textbf{3} & \textbf{3} & [3, 30] & [3, 21]\\
 \texttt{bcsstk02} & 66 & 2,145 & 33 & \textbf{33}\textsuperscript{\textdagger} & \textbf{33}\textsuperscript{\textdagger} & \textbf{33}\textsuperscript{\textdagger} & \textbf{33}\textsuperscript{\textdagger} & \textbf{33}\textsuperscript{\textdagger} & \textbf{33}\textsuperscript{\textdagger}\\
-\texttt{dwt\_72} & 72 & 75 & 12 & [2, 5] & [2, 5] & [2, 5] & [3, 5] & [2, 12] & [2, 15]\\
-\texttt{dwt\_87} & 87 & 227 & 43 & Guard & [6, 16] & [6, 17] & [6, 10] & Guard & Guard\\
-\texttt{bcsstk03} & 112 & 264 & 7 & Guard & [3, 7] & [3, 5] & \textbf{3} & Guard & Guard\\
+\texttt{dwt\_72} & 72 & 75 & 12 & [2, 5] & \textbf{5} & \textbf{5} & [4, 5] & [2, 35] & [2, 15]\\
+\texttt{dwt\_87} & 87 & 227 & 43 & Guard & [6, 19] & [6, 27] & [6, 11] & Guard & Guard\\
+\texttt{bcsstk03} & 112 & 264 & 7 & Guard & [3, 7] & [3, 6] & \textbf{3} & Guard & Guard\\
 \hline\end{tabular}\end{table}

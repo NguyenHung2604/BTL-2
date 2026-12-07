@@ -33,7 +33,11 @@ empty, the model returns $K=0$.
 The formulation contains $n^2+1$ variables and
 $2n+|E|n^2$ constraints in the implementation. The latter count includes the
 trivial distance rows with $d_n(i,j)=0$, so it matches the model-generation
-code rather than a reduced algebraic representation. CPLEX MIP~\cite{CPLEX2024} and Gurobi MIP~\cite{Gurobi2024}
+code rather than a reduced algebraic representation. For fair comparison under
+\texttt{use\_symmetry\_breaking=True}, both MIP adapters apply the same
+dihedral anchors $(v^*,u^*)$ via variable bounds ($x_{v^*,0}=1$, $x_{v^*,i}=0$
+for $i\ge 1$, and $x_{u^*,i}=0$ for $i>\lfloor n/2\rfloor$ when $n\ge 3$),
+preserving the exact constraint count. CPLEX MIP~\cite{CPLEX2024} and Gurobi MIP~\cite{Gurobi2024}
 receive the same formulation; only the solver backend and its version differ.
 This shared model avoids attributing formulation differences to solver
 performance.
@@ -47,10 +51,14 @@ permutation and recomputes the maximum cyclic edge distance. A feasible
 incumbent is not reported as optimal unless the solver proves optimality.
 
 \subsection{Constraint programming baselines}
-Both engines impose AllDifferent on $p_v\in\{0,\ldots,n-1\}$.
-For each edge let $a=|p_u-p_v|$ and $d=\min(a,n-a)$.
-OR-Tools CP-SAT~\cite{ORTools2024} minimizes the maximum $d$ over the objective domain
-$[\lceil\Delta/2\rceil, B_{\mathrm{id}}]$ and receives the identity permutation
-as a solution hint. IBM CP Optimizer~\cite{CPLEX2024} minimizes an integer $K$ subject to
+Both engines impose AllDifferent on $p_v\in\{0,\ldots,n-1\}$ and apply the same
+dihedral symmetry-breaking anchors by tightening domains directly
+($p_{v^*}\in\{0\}$ and, when $u^*$ exists with $n\ge 3$,
+$p_{u^*}\in\{0,\ldots,\lfloor n/2\rfloor\}$). For each edge let $a=|p_u-p_v|$
+and $d=\min(a,n-a)$. OR-Tools CP-SAT~\cite{ORTools2024} minimizes the maximum
+$d$ over the objective domain $[\lceil\Delta/2\rceil, B_{\mathrm{id}}]$ and
+receives the canonically rotated/reflected identity permutation (which
+preserves $B_{\mathrm{id}}$ and satisfies both anchor bounds) as a solution
+hint. IBM CP Optimizer~\cite{CPLEX2024} minimizes an integer $K$ subject to
 $d\le K$ over the same domain $[\lceil\Delta/2\rceil, B_{\mathrm{id}}]$ and
-retains the identity permutation as a fallback.
+retains the canonicalized identity permutation as a fallback.
