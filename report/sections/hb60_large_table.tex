@@ -1,10 +1,10 @@
 \begin{table}[pos=htbp]\centering\scriptsize
-\caption{Scalability summary on the 46 distinct larger Harwell--Boeing graphs ($132 \le n \le 5{,}005$, 30-second budget, v3). Pairwise SAT and both MIP methods are rejected by the one-million-clause/constraint guard on all 46 graphs; Order SAT (Sinz AMO) clears the guard on all 9 Medium graphs with $132 \le n \le 245$ (returning the identity bandwidth at timeout) and is guarded for $n \ge 307$ (see Table~\ref{tab:hb60-appendix}). Columns show graphs with a validated feasible layout (Feas.), strict improvements over identity (Impr.), timeouts without a layout (No sol.), and head-to-head CP comparisons.}
+\caption{Scalability summary on the 46 distinct larger Harwell--Boeing graphs ($132 \le n \le 5{,}005$, 30-second budget, v4 with dihedral symmetry breaking). Pairwise SAT and both MIP methods are rejected by the one-million-clause/constraint guard on all 46 graphs; Order SAT (Sinz AMO) clears the guard on all 9 Medium graphs with $132 \le n \le 245$ (returning the identity bandwidth at timeout) and is guarded for $n \ge 307$ (see Table~\ref{tab:hb60-appendix}). Columns show graphs with a validated feasible layout (Feas.), strict improvements over identity (Impr.), timeouts without a layout (No sol.), and head-to-head CP comparisons.}
 \label{tab:hb60-large}\setlength{\tabcolsep}{3.5pt}\begin{tabular}{lrccccccccc}\hline
  & & \multicolumn{3}{c}{CP-SAT} & \multicolumn{3}{c}{CP Optimizer} & \multicolumn{3}{c}{Both feasible}\\
 Size tier & Graphs & Feas. & Impr. & No sol. & Feas. & Impr. & No sol. & Shared & CP-SAT & CP Opt.\\\hline
-Medium ($132 \le n \le 361$) & 13 & 13 & 8 & 0 & 13 & 13 & 0 & 13 & 0 & 13\\
-Large ($419 \le n \le 878$) & 13 & 13 & 5 & 0 & 13 & 11 & 0 & 13 & 0 & 11\\
-Very large ($918 \le n \le 1{,}473$) & 15 & 10 & 1 & 5 & 15 & 9 & 0 & 10 & 0 & 6\\
+Medium ($132 \le n \le 361$) & 13 & 13 & 9 & 0 & 13 & 10 & 0 & 13 & 2 & 10\\
+Large ($419 \le n \le 878$) & 13 & 13 & 4 & 0 & 13 & 10 & 0 & 13 & 0 & 10\\
+Very large ($918 \le n \le 1{,}473$) & 15 & 10 & 1 & 5 & 15 & 8 & 0 & 10 & 0 & 6\\
 Extreme ($2{,}003 \le n \le 5{,}005$) & 5 & 0 & 0 & 5 & 5 & 1 & 0 & 0 & 0 & 0\\
 \hline\end{tabular}\end{table}

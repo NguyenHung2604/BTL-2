@@ -53,8 +53,21 @@ Writing $m=|E|$, the total number of clauses before solver simplification is
   n+2n\binom{n}{2}+mn\bigl(n-\min(n,2K+1)\bigr).
 \]
 The last term vanishes at $K=\lfloor n/2\rfloor$. For the six-cycle at
-$K=1$ the count is $6+180+108=294$ clauses on 36 variables. The reported
-cumulative clause count sums the completed builds across all thresholds.
+$K=1$ the base count is $6+180+108=294$ clauses on 36 variables.
+
+\paragraph{Dihedral symmetry breaking ($2n$-fold).}
+Because $d_n(i,j)$ is invariant under all $n$ cyclic rotations
+$i\mapsto (i+c)\bmod n$ and reflection $i\mapsto (n-i)\bmod n$, every valid
+layout belongs to a $2n$-element equivalence class. When
+\texttt{use\_symmetry\_breaking=True} (default for $n\ge 2$), we select the
+highest-degree vertex $v^*$ (tie-breaking by smallest index) and fix
+$p(v^*)=0$ via the unit clause $x_{v^*,0}$. If $v^*$ has at least one neighbor
+and $n\ge 3$, we select its highest-degree neighbor $u^*$ (tie-breaking by
+smallest index) and enforce $p(u^*)\le\lfloor n/2\rfloor$ via the
+$\lceil n/2\rceil - 1$ unit clauses $\neg x_{u^*,i}$ for
+$i>\lfloor n/2\rfloor$ (adding $\lceil n/2\rceil$ unit clauses in total; e.g.,
+$24$ on BCSSTK01). The reported cumulative clause count sums the completed
+builds across all thresholds.
 
 \subsection{Searching for the optimum}
 Start with the identity permutation, validate it and let $B$ be its measured

@@ -1,24 +1,26 @@
 \section{Conclusion}
-Combining $O(mn)$ threshold-interval edge constraints with Channeled
-Sequential Counter AMO~\cite{Sinz2005} reduces the total size of the order SAT
-encoding for CBMP from $O(n^3+mn^2)$ to $O(n^2+mn)$. On BCSSTK01 under a
-300-second budget, this encoding reduced the formula at $K=12$ by $92.3\%$
-relative to pairwise ($23{,}408$ vs.\ $302{,}640$ clauses), cut cumulative
-build time to $0.328$~s (vs.\ $0.683$~s with pairwise AMO and $3.390$~s for
-pairwise), and found a validated layout of
-bandwidth $12$ ($K=11$ timed out as \texttt{UNKNOWN}; optimality of $12$ was
-certified by CP-SAT in a separate 60-second run). Across 58 distinct
-Harwell--Boeing graphs (60 matrices, $9\le n\le 5{,}005$) under a uniform
-30-second budget (v3), Order SAT with Sinz AMO cleared the one-million-clause
-guard on 21 distinct graphs up to $n=245$ with zero hard-kills, certified 3
-nontrivial optima plus 2 trivial bound closures, and improved over the
-identity layout on 9 graphs (up to $n=87$, including \texttt{dwt\_87}),
-compared with 2 nontrivial optima (plus 2 trivial), 8 improvements up to
-$n=72$, and 48 guarded graphs for Pairwise SAT. Under full licenses, Gurobi
-MIP improved over identity on 7 of the 8
-nontrivial unguarded graphs versus 3 for CPLEX MIP, though neither closed a
-nontrivial optimum in 30~s. On larger graphs, where SAT ($n\ge 307$) and MIP
-($n\ge 132$) exceed the preflight guard, constraint programming remained
-effective: CP-SAT improved over identity on 24 distinct graphs (3 nontrivial
-optima), and IBM CP Optimizer improved over identity on 44 distinct graphs
-(4 nontrivial optima, up to $n=2{,}003$).
+Combining $O(mn)$ threshold-interval edge constraints, Channeled Sequential
+Counter AMO~\cite{Sinz2005}, and $2n$-fold dihedral symmetry breaking reduces
+the order SAT encoding for CBMP from $O(n^3+mn^2)$ to $O(n^2+mn)$ while
+eliminating rotational and reflectional symmetries with only two unit clauses.
+On BCSSTK01 under a 300-second budget, this encoding reduced the formula at
+$K=12$ by $92.3\%$ relative to pairwise ($23{,}410$ vs.\ $302{,}664$ clauses),
+cut cumulative build time from $4.236$~s to $0.366$~s ($11.6\times$ faster),
+and reached the optimal bandwidth $12$ in $41.22$~s ($1.75\times$ faster than
+pairwise's $72.22$~s). Across 58 distinct Harwell--Boeing graphs (60 matrices,
+$9\le n\le 5{,}005$) under a uniform 30-second budget (v4, with dihedral
+symmetry breaking across all six methods), Order SAT with Sinz AMO cleared
+the one-million-clause guard on 21 distinct graphs up to $n=245$ with zero
+hard-kills, certified 5 nontrivial optima up to $n=72$ (plus 2 trivial bound
+closures) --- fastest of all six solvers on four of the five --- and improved
+over the identity layout on 9 graphs (up to $n=87$), compared with 4
+nontrivial optima up to $n=66$, 8 improvements up to $n=72$, and 48 guarded
+graphs for Pairwise SAT. Under full licenses with symmetry breaking, Gurobi
+MIP certified 2 nontrivial optima and improved over identity on 7 of the 8
+unguarded graphs versus 0 nontrivial optima and 5 improvements for CPLEX MIP.
+On larger graphs, where SAT ($n\ge 307$) and MIP ($n\ge 132$) exceed the
+preflight guard, constraint programming remained effective: CP-SAT certified
+all 8 nontrivial optima with $n\le 72$ (including BCSSTK01 in $26.64$~s and
+BCSPWR02 in $4.44$~s) and improved over identity on 24 distinct graphs (up to
+$n=1{,}104$), while IBM CP Optimizer improved over identity on 39 distinct
+graphs (4 nontrivial optima up to $n=112$, improvements up to $n=2{,}003$).

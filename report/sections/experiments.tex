@@ -58,15 +58,16 @@ Total & 60 & 9--5,005 & 32--40,940 & 2 \\
 \subsection{Protocol}
 \label{sec:protocol}
 \textbf{Main benchmark (30 s).} The six methods were run sequentially on all
-60 matrices (360 runs, merged as v3: Order SAT with Sinz AMO at commit
-\texttt{2a8c2e4}; the other five methods at commit \texttt{afa7f95}) on an
+60 matrices with $2n$ dihedral symmetry breaking enabled across all six
+solvers (360 runs, merged as v4 at revision \texttt{4e0b939}*; Order SAT uses
+Sinz AMO) on an
 AMD Ryzen 5 5600H with 15.4~GiB of RAM, Windows 11 Home (build 26300) and
 Python 3.12.3. The solvers are Glucose3~\cite{Audemard2018} (python-sat 1.9.dev23) for both SAT
 encodings, OR-Tools 9.15.6755 CP-SAT~\cite{ORTools2024}, IBM CP Optimizer 22.2.0.0~\cite{CPLEX2024}, IBM CPLEX
 22.2.0.0~\cite{CPLEX2024} and Gurobi 13.0.3~\cite{Gurobi2024}. Every run has a 30-second wall-clock budget
 that includes model construction, one solver thread and seed zero. The runner
 hard-kills any run exceeding the budget by more than 5 seconds; across all 360
-runs in v3, zero runs were hard-killed.
+runs in v4, zero runs were hard-killed.
 
 \emph{Size guard.} A run is not started when its estimated model exceeds
 $10^6$ variables or clauses (SAT) or $10^6$ constraints (MIP). Such a run is
@@ -82,20 +83,17 @@ optimal and the run is recorded as \texttt{OPTIMAL} with
 
 \emph{Solver settings.} The identity bandwidth is the first upper bound of
 both SAT searches. CP-SAT receives the identity bandwidth as the upper bound of
-its objective and the identity layout as a solution hint. The CP Optimizer
-adapter bounds its objective in the same way and keeps the identity as a
-fallback incumbent, so a CP Optimizer result equal to the identity can be that
-fallback. By contrast, the shared MIP formulation bounds $K\le\lfloor n/2\rfloor$
-without enforcing $K\le B_{\mathrm{id}}$ or supplying an identity warm start,
-so a MIP run that times out early can occasionally return an incumbent larger
-than $B_{\mathrm{id}}$ (e.g., CPLEX MIP on \texttt{dwt\_59}: $29$ vs.\ $25$;
-Gurobi MIP on \texttt{dwt\_72}: $15$ vs.\ $12$). Gurobi ran under an academic license (LicenseID 2874474), and the
-runner aborts the whole batch if the Gurobi environment is size-limited. For
-the main batch the absence of license errors and the successful solution of
-models above the Community Edition limit (1000 variables or constraints) are
-the evidence for the full CPLEX and CP Optimizer licenses. A later commit
-(\texttt{e40e1b6}) added explicit license probes and the same abort for CPLEX
-and CP Optimizer, without changing any solver logic.
+its objective and the canonically rotated/reflected identity layout as a
+solution hint. The CP Optimizer adapter bounds its objective in the same way
+and keeps the canonicalized identity as a fallback incumbent, so a CP Optimizer
+result equal to the identity can be that fallback. By contrast, the shared MIP
+formulation bounds $K\le\lfloor n/2\rfloor$ without enforcing $K\le B_{\mathrm{id}}$
+or supplying an identity warm start, so a MIP run that times out early can
+occasionally return an incumbent larger than $B_{\mathrm{id}}$ (e.g., CPLEX MIP
+on \texttt{dwt\_59}: $28$ vs.\ $25$ and \texttt{dwt\_72}: $35$ vs.\ $12$;
+Gurobi MIP on \texttt{dwt\_72}: $15$ vs.\ $12$). Gurobi ran under an academic
+license (LicenseID 2874474), and the runner aborts the whole batch if any of
+Gurobi, CPLEX MIP, or CP Optimizer runs under a size-limited edition.
 
 \emph{Validation and bounds.} Every reported layout passes the independent
 validator, which checks that the labels form a permutation and recomputes the
@@ -104,10 +102,10 @@ proved it or if the trivial closure applies. A timeout or an interrupted
 decision is never treated as unsatisfiable.
 
 \textbf{Focused SAT runs (300 s).} BCSSTK01 and BCSPWR02 were also run with
-the SAT encodings under a 300-second budget, one thread and seed zero, on the
-same machine. The sources and commits of each number are listed in
-Table~\ref{tab:provenance}. These runs overlapped other work on the
-workstation, so their times are not a speed ranking.
+Pairwise SAT (SB) and Order SAT ($O(mn)$+Sinz AMO, SB) under a 300-second
+budget, one thread and seed zero, on the same machine, alongside the
+intermediate no-SB pairwise-AMO Order ablation. Sources and revisions are
+listed in Table~\ref{tab:provenance}.
 
 \subsection{Results on the 58 distinct graphs}
 \label{sec:hb60}
@@ -126,12 +124,13 @@ all 48 larger matrices.
 \input{sections/hb60_summary_table}
 \begin{figure}[pos=htbp]\centering
 \includegraphics[width=0.94\linewidth]{hb60_scalability}
-\caption{Uniform 30-second six-method benchmark (v3) on the 58 distinct
+\caption{Uniform 30-second six-method benchmark (v4, with $2n$ dihedral
+symmetry breaking) on the 58 distinct
 Harwell--Boeing graphs ($9\le n\le 5{,}005$). (a)~Outcome breakdown, with
 solver-certified optima separated from trivial bound closures; (b)~ratio of
 the incumbent to the identity bandwidth against the graph order $n$ for Order
-SAT ($O(n^2+mn)$, Sinz AMO), OR-Tools CP-SAT, and IBM CP Optimizer. The dashed
-line at $1.0$ is the identity bandwidth.}
+SAT ($O(n^2+mn)$, Sinz AMO + SB), OR-Tools CP-SAT, and IBM CP Optimizer. The
+dashed line at $1.0$ is the identity bandwidth.}
 \label{fig:hb60-scalability}\end{figure}
 \input{sections/hb60_small_table}
 \input{sections/hb60_large_table}
@@ -140,29 +139,35 @@ line at $1.0$ is the identity bandwidth.}
 \label{sec:focused}
 Table~\ref{tab:k23} compares the three SAT formulations on BCSSTK01 ($n=48$,
 $m=176$, identity bandwidth 24, $\Delta=11$) and Figure~\ref{fig:thresholds}
-shows the input clauses of every formula built. Pairwise built 13 formulas
-($K=23$ down to $11$) and found bandwidth 12; Order with $O(mn)$ edges and
-pairwise AMO built 13 formulas and found 12; and Order with $O(mn)$ edges and
-Sinz AMO built 13 formulas (totaling $281{,}424$ clauses in $0.328$~s) and
-found bandwidth 12. At $K=12$, Sinz AMO reduces total clauses to $23{,}408$
-($92.3\%$ fewer than Pairwise and $65.9\%$ fewer than pairwise-AMO Order). In
-each run reaching 12, the call at $K=11$ timed out as \texttt{UNKNOWN};
-optimality of 12 was independently certified by CP-SAT in $46.7$~s in a
-separate 60-second run (Table~\ref{tab:provenance}).
+shows the input clauses of every formula built. Pairwise (SB) built 13 formulas
+($K=23$ down to $11$, totaling $2{,}836{,}392$ clauses in $4.236$~s) and
+reached bandwidth $12$ in $72.22$~s; interval Order with pairwise AMO (no-SB
+ablation) built 13 formulas ($869{,}856$ clauses in $0.683$~s) and found $12$;
+and interval Order with Sinz AMO (SB) built 13 formulas (totaling $281{,}450$
+clauses in $0.366$~s) and reached bandwidth $12$ in $41.22$~s ($1.75\times$
+faster than Pairwise). At $K=12$, Sinz AMO (SB) reduces total clauses to
+$23{,}410$ ($92.3\%$ fewer than Pairwise's $302{,}664$ and $65.9\%$ fewer than
+pairwise-AMO Order's $68{,}672$). In each SAT run reaching 12, the call at
+$K=11$ timed out as \texttt{UNKNOWN}; with symmetry breaking, OR-Tools CP-SAT
+now certifies optimality of 12 directly in $26.64$~s within the 30-second
+benchmark (Table~\ref{tab:hb60-small}).
 
 \input{sections/k23_table}
 \begin{figure}[pos=htbp]\centering
 \includegraphics[width=0.74\linewidth]{bcsstk01_thresholds}
 \caption{Input clauses of each newly built BCSSTK01 formula under the
-300-second budget across the three SAT formulations: Pairwise
+300-second budget across the three SAT formulations: Pairwise with SB
 ($O(n^3+mn^2)$), interval Order with pairwise AMO ($O(n^3+mn)$), and interval
-Order with Sinz AMO ($O(n^2+mn)$), all over $K=23\ldots 11$.}
+Order with Sinz AMO and SB ($O(n^2+mn)$), all over $K=23\ldots 11$.}
 \label{fig:thresholds}\end{figure}
 
 On BCSPWR02 ($n=49$, $m=59$, $\Delta=6$, identity bandwidth 24), all three
 encodings reached bandwidth 7 with lower bound 3, and $K=6$ ended as
-\texttt{UNKNOWN} (Table~\ref{tab:larger}). At $K=7$, clause counts drop from
-$213{,}591$ (Pairwise) to $64{,}765$ (interval Order with pairwise AMO) and
-$16{,}402$ (interval Order with Sinz AMO, cumulative build time $0.307$~s).
+\texttt{UNKNOWN} (Table~\ref{tab:larger}); optimality of 7 was certified by
+CP-SAT in $4.44$~s under the 30-second symmetry-breaking benchmark. At $K=7$,
+clause counts drop from $213{,}616$ (Pairwise SB) to $64{,}765$ (interval Order
+with pairwise AMO) and $16{,}404$ (interval Order with Sinz AMO + SB,
+cumulative build time $0.294$~s, $12.8\times$ faster than Pairwise's
+$3.764$~s).
 
 \input{sections/bcspwr02_table}

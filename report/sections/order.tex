@@ -14,7 +14,7 @@ $t\in\{0,\ldots,n-2\}$, where
 y_{v,t}\iff p(v)\le t.
 \]
 At the boundaries, $p(v)\le -1$ is always false and $p(v)\le n-1$ is
-always true. The CNF formula $F(K)$ contains three groups of constraints.
+always true. The CNF formula $F(K)$ contains four groups of constraints.
 \begin{enumerate}
 \item \textbf{Monotonicity.} For each $v\in V$ and $0\le t\le n-3$,
 the clause $\neg y_{v,t}\lor y_{v,t+1}$ enforces the implication
@@ -65,6 +65,13 @@ where the boundary literal $\neg y_{b,n-1}$ is omitted whenever $i+n-K-1=n-1$
 $y_{a,K}\lor\neg y_{a,i}$ forbids the entire rectangle
 $[K+1,i]\times[i+K+1,n-1]$ in one ternary clause, enabling stronger bound
 propagation than pointwise pair exclusion.
+\item \textbf{Dihedral symmetry breaking ($2n$-fold).} Under
+\texttt{use\_symmetry\_breaking=True} (default for $n\ge 2$), using the same
+anchors $(v^*,u^*)$ as in Section~\ref{sec:pairwise}, we add the unit clause
+$y_{v^*,0}$ ($p(v^*)=0$) and, whenever $v^*$ has a neighbor and $n\ge 3$, the
+unit clause $y_{u^*,\lfloor n/2\rfloor}$ ($p(u^*)\le\lfloor n/2\rfloor$) ---
+eliminating $2n$-fold rotational and reflectional symmetry with only two unit
+clauses.
 \end{enumerate}
 
 \textbf{Encoding complexity.} For $n\ge 3$ and $K\ge 0$, the formula uses
@@ -72,7 +79,8 @@ $n(n-1)$ threshold variables, $n(n-2)$ interior channeling variables, and
 $n(n-2)$ sequential-counter variables, totaling $3n^2-5n=\Theta(n^2)$ Boolean
 variables. The permutation constraints use $n(n-2)$ monotonicity clauses,
 $n(n-2)$ channeling clauses, and $n(3n-5)$ Sinz AMO clauses, totaling
-$5n^2-9n=\Theta(n^2)$ clauses. For $0\le K<\lfloor n/2\rfloor$, each edge adds
+$5n^2-9n=\Theta(n^2)$ clauses (plus at most $2$ unit symmetry-breaking
+clauses). For $0\le K<\lfloor n/2\rfloor$, each edge adds
 exactly $2(n-K-1)$ clauses ($n-K-1$ per orientation), contributing
 $2m(n-K-1)=O(mn)$ edge clauses. The total formula size is therefore
 $O(n^2+mn)$, eliminating the $O(n^3)$ all-different bottleneck; each unit
@@ -87,8 +95,13 @@ $d_n(p(u),p(v))\le K$ for every edge $(u,v)\in E$.
 \end{cbmptheorem}
 
 \begin{proof}
-Suppose that a permutation $p$ satisfies the bound on every edge.
-Set $y_{v,t}$ to true iff $p(v)\le t$. All monotonicity clauses hold because
+Suppose that a permutation $p$ satisfies the bound on every edge. Replacing
+$p(v)$ by $p'(v)=(p(v)-p(v^*))\bmod n$ preserves every cyclic distance and
+places $p'(v^*)=0$; if $u^*$ exists, $n\ge 3$, and $p'(u^*)>\lfloor n/2\rfloor$,
+reflecting via $p''(v)=(n-p'(v))\bmod n$ again preserves all cyclic distances
+while keeping $p''(v^*)=0$ and ensuring $p''(u^*)\le\lfloor n/2\rfloor$. Thus
+we may assume without loss of generality that $p$ satisfies both
+symmetry-breaking unit clauses. Set $y_{v,t}$ to true iff $p(v)\le t$. All monotonicity clauses hold because
 $p(v)\le t$ implies $p(v)\le t+1$. For $n=2$, $p(0)\ne p(1)$ satisfies both
 collision clauses. For $n\ge 3$, set $x_{v,i}$ to true iff $p(v)=i$
 ($1\le i\le n-2$) and $s_{u,i}$ to true iff $\exists w\le u$ with $p(w)=i$
@@ -147,12 +160,14 @@ the solver at $K=B-1$, and uses each improved validated bandwidth to set
 the next threshold.
 
 \subsection{Correctness verification}
-We verified the encoding and decoder against exhaustive brute-force optima on
-small graphs ($n\le 7$) and on three synthetic checks: \texttt{path5},
-\texttt{cycle6}, and \texttt{scrambled\_path8} (a path on $8$ vertices whose
-identity layout has bandwidth $4$ while the optimum is $1$). On \texttt{path5}
-and \texttt{cycle6}, \path{scripts/inc_order.py} confirms that $F(0)$ is
-unsatisfiable and $F(1)$ decodes to a validated permutation of bandwidth~$1$.
-On \texttt{scrambled\_path8}, both SAT encodings and all four exact baselines
-return independently validated permutations of bandwidth~$1$ and certify
-optimality.
+We verified both SAT encodings and decoders against exhaustive brute-force
+optima on small graphs ($n\le 7$, including random, disconnected, star, and
+complete graphs) and on \texttt{path5}, \texttt{cycle6}, and
+\texttt{scrambled\_path8} (an $8$-vertex path whose identity layout has
+bandwidth $4$ while the optimum is $1$), with \texttt{use\_symmetry\_breaking}
+both enabled and disabled at every threshold $K\in\{-1,\ldots,\lfloor n/2\rfloor\}$.
+On \texttt{path5} and \texttt{cycle6}, \path{scripts/inc_order.py} confirms
+that $F(0)$ is unsatisfiable and $F(1)$ decodes to a validated permutation of
+bandwidth~$1$. On all three synthetic checks, both SAT encodings and all four
+exact baselines return independently validated optimal permutations of
+bandwidth~$1$ satisfying $p(v^*)=0$ and $p(u^*)\le\lfloor n/2\rfloor$.

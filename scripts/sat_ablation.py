@@ -32,7 +32,9 @@ def _trial(encoding, variant, emit, graph, result, deadline):
             with ExitStack() as attempt:
                 clauses = []
                 if solver is None or not persistent:
-                    clauses, meta = encoder.build(graph, previous if persistent else k)
+                    clauses, meta = encoder.build(
+                        graph, previous if persistent else k, use_symmetry_breaking=False
+                    )
                     if variant == "rotation":
                         # Rotate any layout so vertex 0 occupies position 0.
                         clauses.append([1])

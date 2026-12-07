@@ -16,51 +16,61 @@ guard on 21 distinct graphs up to $n=245$ (versus $n\le 112$ with pairwise
 AMO and $n\le 72$ for Pairwise SAT).
 
 On BCSSTK01 ($n=48$, $m=176$), each position at $K=23$ excludes only its
-diametrical opposite ($8{,}448$ edge clauses). Pairwise starts at $116{,}784$
-clauses, pairwise-AMO Order at $64{,}800$, and Sinz-AMO Order at $19{,}536$
-clauses ($6{,}672$ variables). Each unit decrease in $K$ adds $2mn=16{,}896$
-edge clauses to Pairwise but only $2m=352$ edge clauses
-to interval Order --- a $48\times$ slower growth rate (Table~\ref{tab:k23}
-and Figure~\ref{fig:thresholds}). By $K=12$, Sinz-AMO Order requires only
-$23{,}408$ total clauses ($11{,}088$ permutation + $12{,}320$ edge clauses),
-a $92.3\%$ reduction relative to Pairwise ($302{,}640$) and a $65.9\%$
-reduction relative to pairwise-AMO Order ($68{,}672$).
+diametrical opposite ($8{,}448$ edge clauses). With $2n$ dihedral symmetry
+breaking ($+24$ unit clauses for Pairwise; $+2$ unit clauses for Order),
+Pairwise starts at $116{,}808$ clauses, pairwise-AMO Order (no-SB ablation) at
+$64{,}800$, and Sinz-AMO Order at $19{,}538$ clauses ($6{,}672$ variables).
+Each unit decrease in $K$ adds $2mn=16{,}896$ edge clauses to Pairwise but
+only $2m=352$ edge clauses to interval Order --- a $48\times$ slower growth
+rate (Table~\ref{tab:k23} and Figure~\ref{fig:thresholds}). By $K=12$,
+Sinz-AMO Order requires only $23{,}410$ total clauses ($11{,}088$ permutation
++ $12{,}320$ edge + $2$ symmetry-breaking clauses), a $92.3\%$ reduction
+relative to Pairwise ($302{,}664$) and a $65.9\%$ reduction relative to
+pairwise-AMO Order ($68{,}672$).
 
-\subsection{From formula size to search outcomes}
+\subsection{From formula size and symmetry breaking to search outcomes}
 \begin{samepage}
-On BCSSTK01 under the 300-second budget, Pairwise built 13 formulas ($K=23$
-down to $11$) totaling $2{,}836{,}080$ input clauses in $3.390$~s and found
-bandwidth $12$; interval Order with pairwise AMO
+On BCSSTK01 under the 300-second budget, Pairwise (SB) built 13 formulas ($K=23$
+down to $11$) totaling $2{,}836{,}392$ input clauses in $4.236$~s and reached
+bandwidth $12$ in $72.22$~s; interval Order with pairwise AMO (no-SB ablation)
 built 13 formulas totaling $869{,}856$ clauses in $0.683$~s and found $12$;
-and interval Order with Sinz AMO built 13 formulas totaling $281{,}424$
-clauses in $0.328$~s ($10.3\times$ faster than Pairwise) and found a validated layout of bandwidth $12$
-($K=11$ timed out as \texttt{UNKNOWN}; optimality of $12$ was independently
-certified by OR-Tools CP-SAT in $46.686$~s in a separate 60-second run,
-Table~\ref{tab:provenance}).
+and interval Order with Sinz AMO (SB) built 13 formulas totaling $281{,}450$
+clauses in $0.366$~s ($11.6\times$ faster build than Pairwise) and reached the
+validated optimal layout of bandwidth $12$ in $41.22$~s ($1.75\times$ faster
+than Pairwise; $K=11$ timed out as \texttt{UNKNOWN}, while CP-SAT with SB
+certified optimality of $12$ in $26.64$~s within the 30-second batch).
 \end{samepage}
 
-Two caveats from the experiments merit explicit discussion:
+Two experimental findings merit explicit discussion:
 \begin{enumerate}
-\item \emph{Clause-size vs.\ search-overhead tradeoff in SAT:} Under the
-uniform 30-second budget (v3), Sinz-AMO Order SAT eliminated the hard timeout
-kill previously observed on \texttt{dwt\_87} ($n=87$) and improved its
-bandwidth from $43$ to $16$ ($[6,16]$, ahead of CP-SAT's $[6,17]$), while
-certifying the same three nontrivial optima: \texttt{pores\_1} ($10.06$~s vs.\
-Pairwise timeout $[5,7]$), \texttt{bcspwr01} ($2.61$~s vs.\ $5.27$~s), and
-\texttt{dwt\_66} ($12.72$~s vs.\ $22.70$~s). However, introducing $2n(n-2)$
-auxiliary channeling and counter variables slightly increases per-decision
-propagation work: on \texttt{bcsstk01} at 30~s Order reached $14$ vs.\
-Pairwise's $13$; on \texttt{bcsstk03} ($n=112$) and the 9 newly unguarded
+\item \emph{Impact of $2n$ dihedral symmetry breaking across all six solvers:}
+Relative to the pre-SB baseline (v3), fixing $p(v^*)=0$ and
+$p(u^*)\le\lfloor n/2\rfloor$ dramatically increased 30-second optimality
+proofs across every solver family: Pairwise SAT rose from $2$ to $4$
+nontrivial optima (closing \texttt{pores\_1} in $2.81$~s vs.\ prior timeout
+and \texttt{dwt\_59} in $16.28$~s); Order SAT (Sinz AMO) rose from $3$ to $5$
+nontrivial optima up to $n=72$ (\texttt{pores\_1} in $2.61$~s vs.\ $10.06$~s,
+\texttt{bcspwr01} in $1.77$~s, \texttt{dwt\_59} in $7.70$~s, \texttt{dwt\_66}
+in $11.42$~s, and \texttt{dwt\_72} in $6.27$~s --- fastest of all six methods
+on four of the five) and improved on \texttt{bcsstk01} from $14$ to $13$;
+OR-Tools CP-SAT jumped from $3$ to $8$ nontrivial optima, certifying every
+nontrivial graph with $n\le 72$ inside 30~s (including \texttt{ibm32} in
+$2.91$~s, \texttt{bcspwr02} in $4.44$~s, and \texttt{bcsstk01} in $26.64$~s);
+Gurobi MIP jumped from $0$ to $2$ nontrivial optima (\texttt{pores\_1} in
+$17.39$~s, \texttt{bcspwr01} in $29.56$~s) and tightened \texttt{ibm32}'s
+lower bound to $7$; CPLEX MIP increased strict improvements from $3$ to $5$;
+and CP Optimizer sharpened unsolved dual bounds on \texttt{bcspwr02} (LB $6$
+vs.\ $3$) and \texttt{dwt\_72} (LB $4$ vs.\ $3$).
+\item \emph{Clause-size vs.\ search-overhead and heuristic tradeoffs:}
+Although Sinz-AMO Order SAT with SB clears the guard up to $n=245$, the
+$2n(n-2)$ auxiliary channeling and counter variables still add propagation
+work on larger graphs: on \texttt{bcsstk03} ($n=112$) and the 9 unguarded
 Medium graphs ($132\le n\le 245$, where formulas have $51\text{k}$--$179\text{k}$
-variables and $212\text{k}$--$617\text{k}$ clauses), Sinz-AMO Order built the
-first threshold cleanly but timed out at the identity bandwidth within 30~s.
-\item \emph{CP-SAT runtime variance across 60-second and 300-second runs:}
-OR-Tools CP-SAT certified bandwidth $12$ on BCSSTK01 in $46.686$~s in the
-60-second run (Table~\ref{tab:provenance}), yet ended at $[6,12]$ without an
-optimality proof in the separate 300-second batch. As noted in
-Section~\ref{sec:protocol}, the 300-second batch overlapped other local
-workstation load, which can shift deterministic-seed wall-clock search
-trajectories and branching cutoffs.
+variables and $212\text{k}$--$617\text{k}$ clauses), Order SAT built the first
+threshold cleanly but timed out at the identity bandwidth within 30~s. On
+very large graphs, pinning $(v^*,u^*)$ slightly shifted CP Optimizer's
+30-second heuristic trajectory (39 vs.\ 44 improvements in v3, while CP-SAT
+gained two head-to-head Medium wins).
 \end{enumerate}
 
 \subsection{Scalability across 58 distinct Harwell--Boeing graphs}
@@ -71,45 +81,45 @@ Figure~\ref{fig:hb60-scalability}):
 \begin{itemize}
 \item \textbf{SAT encodings:} After checking trivial bound closures
 (\texttt{jgl009} and \texttt{bcsstk02}) uniformly before size guards, Order
-SAT ($O(n^2+mn)$, Sinz AMO) cleared the one-million-clause guard on 21
+SAT ($O(n^2+mn)$, Sinz AMO + SB) cleared the one-million-clause guard on 21
 distinct graphs up to $n=245$ (37 guarded, 0 hard-kills, 0 \texttt{No sol.}),
-certified 3 nontrivial optima (\texttt{pores\_1}, \texttt{bcspwr01},
-\texttt{dwt\_66}), and improved over identity on 9 distinct graphs up to
-$n=87$, versus 2 nontrivial optima, 8 improvements up to $n=72$, and 48
-guarded graphs for Pairwise SAT. Above $n=245$ ($n\ge 307$), the $O(n^2+mn)$
-clause bound exceeds $10^6$.
+certified 5 nontrivial optima up to $n=72$ (\texttt{pores\_1}, \texttt{bcspwr01},
+\texttt{dwt\_59}, \texttt{dwt\_66}, \texttt{dwt\_72}), and improved over
+identity on 9 distinct graphs up to $n=87$, versus 4 nontrivial optima up to
+$n=66$, 8 improvements up to $n=72$, and 48 guarded graphs for Pairwise SAT.
+Above $n=245$ ($n\ge 307$), the $O(n^2+mn)$ clause bound exceeds $10^6$.
 \item \textbf{MIP baselines:} With full academic/studio licenses (zero
-license errors), both MIP models ran on the
-same 8 nontrivial unguarded graphs ($n\le 72$). Neither certified a nontrivial
-optimum within 30~s due to the weak LP relaxation (objective bound $0$), but
-Gurobi improved over identity on 7 graphs versus 3 for CPLEX MIP.
+license errors), both MIP models ran on the same 8 nontrivial unguarded graphs
+($n\le 72$). With symmetry breaking, Gurobi MIP certified 2 nontrivial optima
+(\texttt{pores\_1}, \texttt{bcspwr01}) and improved over identity on 7 graphs,
+versus 0 nontrivial optima and 5 improvements for CPLEX MIP.
 \item \textbf{CP scalability:} Using $O(n)$ integer variables and $O(m)$
 constraints, both CP engines avoided size guards across all 58 distinct graphs
-(60 matrices). Giving CP-SAT the identity permutation as both upper bound and
-initial hint eliminated worse-than-identity layouts (0 instances across all
-58 distinct graphs): CP-SAT certified 3 nontrivial optima and improved over identity on 24
-distinct graphs (up to $n=1{,}104$), while returning the identity bandwidth on
-22 nontrivial graphs and timing out without a layout on 10 graphs. IBM CP
-Optimizer certified 4 nontrivial optima (up to $n=112$, \texttt{bcsstk03}) and
-improved over identity on 44 distinct graphs (up to $n=2{,}003$), while
-returning the identity bandwidth unchanged on 12 nontrivial distinct graphs
-(14 matrices).
+(60 matrices). With canonicalized identity hinting and dihedral symmetry
+breaking, CP-SAT eliminated worse-than-identity layouts (0 instances),
+certified 8 nontrivial optima (all nontrivial graphs with $n\le 72$), and
+improved over identity on 24 distinct graphs (up to $n=1{,}104$), while
+returning the identity bandwidth on 22 nontrivial graphs and timing out
+without a layout on 10 graphs. IBM CP Optimizer certified 4 nontrivial optima
+(up to $n=112$, \texttt{bcsstk03}) and improved over identity on 39 distinct
+graphs (up to $n=2{,}003$), while returning the identity bandwidth unchanged
+on 17 nontrivial distinct graphs (19 matrices).
 \end{itemize}
 
 \subsection{Threats to validity}
 Several limitations bound the generality of these findings. First, dual bounds
-remain weak: on every unsolved instance across all six methods, the reported
-lower bound equals only the degree bound $\lceil\Delta(G)/2\rceil$, with just
-two exceptions where IBM CP Optimizer tightened the bound by one
-(\texttt{dwt\_59}: LB~$4$ vs.\ degree bound~$3$; \texttt{dwt\_72}: LB~$3$ vs.\
-degree bound~$2$). Second, the primary benchmark uses a uniform 30-second
-wall-clock budget, a single random seed ($0$), and a single thread per solver;
-longer budgets, multi-threaded search, or additional seeds could shift both
-incumbent quality and optimality counts. Third, the focused 300-second SAT
-runs overlapped other workstation load on the same host, so their wall-clock
-times are less strictly isolated than the sequential 30-second batch. Fourth,
-the 60-matrix Harwell--Boeing manifest contains two exact graph duplicates
-(\texttt{bcsstk07} $\equiv$ \texttt{bcsstk06}, \texttt{bcsstk12} $\equiv$
-\texttt{bcsstk11}) and one near-duplicate pair (\texttt{bcsstk10} vs.\
-\texttt{bcsstm10}); all headline counts therefore aggregate over the 58
-distinct graphs.
+remain weak on large graphs: on unsolved instances, the reported lower bound
+equals only the degree bound $\lceil\Delta(G)/2\rceil$ everywhere except four
+symmetry-broken runs --- Gurobi MIP on \texttt{ibm32} (LB~$7$ vs.\ $6$) and
+IBM CP Optimizer on \texttt{bcspwr02} (LB~$6$ vs.\ $3$), \texttt{dwt\_59}
+(LB~$4$ vs.\ $3$), and \texttt{dwt\_72} (LB~$4$ vs.\ $2$). Second, the primary
+benchmark uses a uniform 30-second wall-clock budget, a single random seed
+($0$), and a single thread per solver; longer budgets, multi-threaded search,
+or additional seeds could shift both incumbent quality and optimality counts.
+Third, although the main v4 batch and 300-second SB SAT runs were executed
+sequentially on one host, background OS activity can still introduce minor
+wall-clock variance. Fourth, the 60-matrix Harwell--Boeing manifest contains
+two exact graph duplicates (\texttt{bcsstk07} $\equiv$ \texttt{bcsstk06},
+\texttt{bcsstk12} $\equiv$ \texttt{bcsstk11}) and one near-duplicate pair
+(\texttt{bcsstk10} vs.\ \texttt{bcsstm10}); all headline counts therefore
+aggregate over the 58 distinct graphs.

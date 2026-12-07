@@ -46,21 +46,25 @@ We compare pairwise and order SAT encodings for the Cyclic Bandwidth
 Minimization Problem (CBMP) alongside four exact baselines (OR-Tools CP-SAT,
 IBM CP Optimizer, IBM CPLEX MIP, and Gurobi MIP) on 60 verified
 Harwell--Boeing matrices (58 distinct graphs, $9 \le n \le 5{,}005$).
-Combining threshold-interval cyclic-distance clauses ($2m(n-K-1)=O(mn)$) with
+Combining threshold-interval cyclic-distance clauses ($2m(n-K-1)=O(mn)$),
 Channeled Sequential Counter at-most-one constraints ($5n^2-9n$ permutation
-clauses, $3n^2-5n$ variables) reduces the order SAT formula size from
-$O(n^3+mn^2)$ to $O(n^2+mn)$. On BCSSTK01 ($n=48$, $m=176$) under a
-300-second budget, this encoding cuts total clauses at $K=12$ by $92.3\%$
-relative to pairwise ($23{,}408$ vs.\ $302{,}640$), lowers cumulative build
-time from $3.390$~s to $0.328$~s, and reaches the optimal bandwidth $12$.
-Across the 58 distinct graphs under a uniform 30-second budget, order SAT
-clears the one-million-clause guard on 21 graphs up to $n=245$, certifying 3
-nontrivial optima (plus 2 trivial closures) and improving over the identity
-permutation on 9 graphs (vs.\ 2 nontrivial optima and 8 improvements for
-pairwise SAT). Gurobi MIP improves over identity on 7 graphs versus 3 for
-CPLEX MIP (0 nontrivial optima each). On larger graphs, CP-SAT improves on
-24 distinct graphs (3 nontrivial optima) and IBM CP Optimizer improves on 44
-distinct graphs (4 nontrivial optima, up to $n=2{,}003$).
+clauses, $3n^2-5n$ variables), and $2n$-fold dihedral symmetry breaking (two
+unit clauses fixing the highest-degree vertex $v^*$ at $0$ and its
+highest-degree neighbor $u^*$ in $[0,\lfloor n/2\rfloor]$) reduces the order
+SAT formula size from $O(n^3+mn^2)$ to $O(n^2+mn)$. On BCSSTK01 ($n=48$,
+$m=176$) under a 300-second budget, this encoding cuts total clauses at $K=12$
+by $92.3\%$ relative to pairwise ($23{,}410$ vs.\ $302{,}664$), lowers
+cumulative build time from $4.236$~s to $0.366$~s, and reaches the optimal
+bandwidth $12$ in $41.22$~s ($1.75\times$ faster than pairwise). Across the 58
+distinct graphs under a uniform 30-second budget with symmetry breaking across
+all six solvers, order SAT clears the one-million-clause guard on 21 graphs up
+to $n=245$, certifying 5 nontrivial optima up to $n=72$ (plus 2 trivial
+closures) and improving over identity on 9 graphs (vs.\ 4 nontrivial optima
+and 8 improvements for pairwise SAT). Gurobi MIP certifies 2 nontrivial optima
+and improves on 7 graphs versus 0 optima and 5 improvements for CPLEX MIP. On
+larger graphs, CP-SAT certifies all 8 nontrivial optima with $n\le 72$ and
+improves on 24 distinct graphs, while IBM CP Optimizer improves on 39 distinct
+graphs (4 nontrivial optima, up to $n=2{,}003$).
 \end{abstract}
 \begin{keywords}
 Cyclic bandwidth \sep SAT encoding \sep graph labeling \sep constraint programming
@@ -79,12 +83,14 @@ Cyclic bandwidth \sep SAT encoding \sep graph labeling \sep constraint programmi
 \section*{Author contributions}
 
 \textbf{Nguyen Minh Hung (40\%)} led the project, developed the pairwise SAT
-encoding and the shared SAT search procedure, and implemented the OR-Tools
-CP-SAT baseline with identity warm-start hinting and upper bounding. He
-assembled and executed the 60-matrix Harwell--Boeing benchmark suite, built
-the automated report-generation and data-audit pipeline, conducted the
-cross-method complexity and scalability analysis, and integrated the final
-manuscript.
+encoding and the shared SAT search procedure, implemented the OR-Tools CP-SAT
+baseline with canonicalized identity warm-start hinting and upper bounding,
+and designed and integrated $2n$-fold dihedral symmetry breaking (anchor
+selection, unit clauses, and domain/bound tightening across SAT, CP, and MIP)
+with exhaustive brute-force verification. He assembled and executed the
+60-matrix Harwell--Boeing benchmark suite, built the automated
+report-generation and data-audit pipeline, conducted the cross-method
+complexity and scalability analysis, and integrated the final manuscript.
 
 \textbf{Nguyen Minh Duc (30\%)} developed and optimized the order SAT encoding
 (from threshold decoding and incremental SAT ablation to the $O(n^2+mn)$
@@ -103,11 +109,12 @@ license probes) alongside the baseline model-size analysis.
 \section*{Data availability}
 Code, manifests, and raw JSONL logs are archived at \url{https://github.com/NguyenHung2604/BTL-2/}.
 The benchmark uses \path{data/harwell_boeing_60_manifest.csv} (60 matrices, 58 distinct graphs),
-the uniform 30-second six-method log \path{results/raw/harwell_boeing_60_six_methods_30s_v3.jsonl}
-(combining Sinz-AMO Order SAT in \path{harwell_boeing_60_sat_order_sinz_30s.jsonl} with the five unchanged methods in v2),
-and the focused 300-second and 60-second logs listed in Table~\ref{tab:provenance}.
+the uniform 30-second six-method symmetry-breaking log \path{results/raw/harwell_boeing_60_six_methods_30s_v4_sym.jsonl}
+(combining the five-method log \path{harwell_boeing_60_five_methods_30s_v4_sym.jsonl} with \path{harwell_boeing_60_gurobi_30s_v4_sym.jsonl}),
+the pre-symmetry-breaking v3 reference log \path{results/raw/harwell_boeing_60_six_methods_30s_v3.jsonl},
+and the focused 300-second logs listed in Table~\ref{tab:provenance}.
 Running \texttt{python} \path{scripts/generate_hb60_report.py} regenerates all tables and figures,
-and \texttt{python} \path{scripts/audit_hb60_v3.py} verifies all 360 records against the reported tables.
+and \texttt{python} \path{scripts/audit_hb60_v4.py} verifies all 360 records against the reported tables.
 
 \appendix
 \section{Complete results on the 48 larger Harwell--Boeing graphs}
@@ -125,18 +132,16 @@ git commit, wall-clock budget, and corresponding tables or figures.
 \centering
 \scriptsize
 \setlength{\tabcolsep}{4pt}
-\caption{Provenance of every experimental log cited in the paper. All logs reside under \texttt{results/raw/} unless otherwise prefixed; commit \texttt{a9e191e}* denotes the working tree with the $O(mn)$ interval revision in \texttt{order.py} immediately prior to \texttt{afa7f95}.}
+\caption{Provenance of every experimental log cited in the paper. All logs reside under \texttt{results/raw/}; \texttt{4e0b939}* denotes the dihedral symmetry-breaking working tree (\texttt{source\_sha256} prefix \texttt{a41a6616}); \texttt{a9e191e}* denotes the $O(mn)$ interval revision in \texttt{order.py} prior to \texttt{afa7f95}.}
 \label{tab:provenance}
 \begin{tabular}{@{}llll@{}}
 \hline
 Log file & Commit & Budget & Used in \\
 \hline
-\texttt{harwell\_boeing\_60\_six\_methods\_30s\_v3.jsonl} & \texttt{2a8c2e4}/\texttt{afa7f95} & 30~s (+5~s grace) & Tables~\ref{tab:hb60-summary}, \ref{tab:hb60-small}, \ref{tab:hb60-large}, \ref{tab:hb60-appendix}; Fig.~\ref{fig:hb60-scalability} \\
-\texttt{six\_method\_benchmark.jsonl} & \texttt{9df7be6} & 300~s & Table~\ref{tab:k23}, Fig.~\ref{fig:thresholds} (Pairwise) \\
-\texttt{bcspwr02\_final.jsonl} & \texttt{26c9d79} & 300~s & Table~\ref{tab:larger} (Pairwise) \\
-\texttt{order\_fixed\_300s\_rerun.jsonl} & \texttt{a9e191e}* & 300~s & Tables~\ref{tab:k23}, \ref{tab:larger}; Fig.~\ref{fig:thresholds} ($O(mn)$+PW AMO Order) \\
-\texttt{order\_sinz\_300s\_rerun.jsonl} & \texttt{2a8c2e4} & 300~s & Tables~\ref{tab:k23}, \ref{tab:larger}; Fig.~\ref{fig:thresholds} ($O(mn)$+Sinz AMO Order) \\
-\texttt{results/pilot\_day8.jsonl} & \texttt{e298f09} & 60~s & Sec.~\ref{sec:focused}, \ref{sec:discussion} (CP-SAT certificate 12 on BCSSTK01) \\
+\texttt{harwell\_boeing\_60\_six\_methods\_30s\_v4\_sym.jsonl} & \texttt{4e0b939}* & 30~s (+5~s grace) & Tables~\ref{tab:hb60-summary}, \ref{tab:hb60-small}, \ref{tab:hb60-large}, \ref{tab:hb60-appendix}; Fig.~\ref{fig:hb60-scalability} \\
+\texttt{sat\_sym\_300s\_rerun.jsonl} & \texttt{4e0b939}* & 300~s & Tables~\ref{tab:k23}, \ref{tab:larger}; Fig.~\ref{fig:thresholds} (Pairwise SB, Sinz SB) \\
+\texttt{order\_fixed\_300s\_rerun.jsonl} & \texttt{a9e191e}* & 300~s & Tables~\ref{tab:k23}, \ref{tab:larger}; Fig.~\ref{fig:thresholds} ($O(mn)$+PW AMO ablation) \\
+\texttt{harwell\_boeing\_60\_six\_methods\_30s\_v3.jsonl} & \texttt{2a8c2e4}/\texttt{afa7f95} & 30~s (+5~s grace) & Sec.~\ref{sec:discussion} (pre-SB baseline comparison) \\
 \hline
 \end{tabular}
 \end{table}

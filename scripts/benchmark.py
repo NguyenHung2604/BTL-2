@@ -178,12 +178,16 @@ def estimate_sat_model_size(n: int, m: int, encoding: str) -> tuple[int, int]:
 
 def _kill_process_tree(pid: int) -> None:
     if sys.platform == "win32":
-        subprocess.run(
-            ["taskkill", "/F", "/T", "/PID", str(pid)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=3,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     else:
         import os
         import signal
@@ -209,6 +213,7 @@ def _execute_solver_in_process(
     cp_method = method in ("cp_sat", "cplex_cp")
     if run_started is None:
         run_started = monotonic()
+    use_symmetry_breaking = bool(metadata.get("use_symmetry_breaking", True))
     if sat_method:
         from cbmp.solvers.sat import solve
 
@@ -227,7 +232,12 @@ def _execute_solver_in_process(
                 "solve_time": 0.0,
                 "total_time": preparation_time,
             }
-        result = solve(graph, metadata["encoding"], remaining_time)
+        result = solve(
+            graph,
+            metadata["encoding"],
+            remaining_time,
+            use_symmetry_breaking=use_symmetry_breaking,
+        )
         return {
             "status": result.status,
             "termination_reason": result.termination_reason,
@@ -267,11 +277,24 @@ def _execute_solver_in_process(
             }
         if method == "cplex_cp":
             adapter_result = solve_cplex_cp(
-                graph.name, graph.n, graph.edges, metadata, seed, remaining_time, threads
+                graph.name,
+                graph.n,
+                graph.edges,
+                metadata,
+                seed,
+                remaining_time,
+                threads,
+                use_symmetry_breaking=use_symmetry_breaking,
             )
             adapter_result["build_time"] += preparation_time
             return adapter_result
-        result = solve(graph, remaining_time, seed=seed, threads=threads)
+        result = solve(
+            graph,
+            remaining_time,
+            seed=seed,
+            threads=threads,
+            use_symmetry_breaking=use_symmetry_breaking,
+        )
         return {
             "status": result.status,
             "termination_reason": result.termination_reason,
@@ -300,12 +323,15 @@ def _execute_solver_in_process(
             "solve_time": 0.0,
             "total_time": preparation_time,
         }
-    adapter_result = SOLVER_REGISTRY[method](
-        formulation,
-        time_limit=remaining_time,
-        threads=threads,
-        output_flag=solver_output,
-    )
+    solver_fn = SOLVER_REGISTRY[method]
+    solver_kwargs: dict[str, Any] = {
+        "time_limit": remaining_time,
+        "threads": threads,
+        "output_flag": solver_output,
+    }
+    if solver_fn in (solve_cplex, solve_gurobi):
+        solver_kwargs["use_symmetry_breaking"] = use_symmetry_breaking
+    adapter_result = solver_fn(formulation, **solver_kwargs)
     adapter_result["build_time"] = (
         float(adapter_result.get("build_time") or 0.0) + preparation_time
     )
@@ -353,6 +379,10 @@ def _execute_solver_with_hard_timeout(
             _, stderr = proc.communicate(timeout=float(time_limit) + float(grace_seconds))
         except subprocess.TimeoutExpired:
             _kill_process_tree(proc.pid)
+            try:
+                proc.kill()
+            except OSError:
+                pass
             try:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
@@ -455,6 +485,7 @@ def run_benchmark(
     max_sat_variables = config.get("max_sat_variables")
     max_sat_clauses = config.get("max_sat_clauses")
     solver_output = bool(config.get("solver_output", False))
+    use_symmetry_breaking = bool(config.get("use_symmetry_breaking", True))
     check_trivial_bound = bool(config.get("check_trivial_bound", "manifest" in config))
     hard_timeout_grace = config.get(
         "hard_timeout_grace_seconds",
@@ -592,6 +623,7 @@ def run_benchmark(
                 "seed": seed,
                 "threads": threads,
                 "time_limit": float(time_limit),
+                "use_symmetry_breaking": use_symmetry_breaking,
                 "commit_hash": commit_hash,
                 "source_sha256": source_sha256,
             }

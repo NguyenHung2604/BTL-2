@@ -6,7 +6,7 @@ from time import monotonic
 
 from ortools.sat.python import cp_model
 
-from ..graph import Graph
+from ..graph import Graph, canonical_identity_labeling, symmetry_anchors
 from ..manifest import graph_statistics
 from ..objective import bandwidth
 from ..result import SolveResult
@@ -20,7 +20,14 @@ def _solver_version() -> str:
         return "OR-Tools CP-SAT (version unavailable)"
 
 
-def solve(graph: Graph, time_limit_seconds: float, *, seed=0, threads=1) -> SolveResult:
+def solve(
+    graph: Graph,
+    time_limit_seconds: float,
+    *,
+    seed=0,
+    threads=1,
+    use_symmetry_breaking: bool = True,
+) -> SolveResult:
     """Minimize cyclic bandwidth within one wall-clock budget.
 
     Each vertex receives a distinct integer position on the cycle. For every
@@ -66,10 +73,15 @@ def solve(graph: Graph, time_limit_seconds: float, *, seed=0, threads=1) -> Solv
 
     model = cp_model.CpModel()
 
-    positions = [
-        model.new_int_var(0, n - 1, f"position_{v}")
-        for v in range(n)
-    ]
+    v_star, u_star = symmetry_anchors(n, graph.edges) if use_symmetry_breaking else (None, None)
+    positions = []
+    for v in range(n):
+        if v_star is not None and v == v_star:
+            positions.append(model.new_int_var(0, 0, f"position_{v}"))
+        elif u_star is not None and n >= 3 and v == u_star:
+            positions.append(model.new_int_var(0, n // 2, f"position_{v}"))
+        else:
+            positions.append(model.new_int_var(0, n - 1, f"position_{v}"))
     model.add_all_different(positions)
 
     edge_distances = []
@@ -84,8 +96,9 @@ def solve(graph: Graph, time_limit_seconds: float, *, seed=0, threads=1) -> Solv
     objective = model.new_int_var(degree_bound, identity_bw, "bandwidth")
     model.add_max_equality(objective, edge_distances)
     if hasattr(model, "add_hint"):
+        hint_labels = canonical_identity_labeling(n, graph.edges) if use_symmetry_breaking else identity_labels
         for v in range(n):
-            model.add_hint(positions[v], v)
+            model.add_hint(positions[v], hint_labels[v])
         model.add_hint(objective, identity_bw)
     model.minimize(objective)
 
